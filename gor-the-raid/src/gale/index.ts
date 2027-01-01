@@ -1,3 +1,4 @@
+import { unpacked } from '../core/unpack'
 import * as THREE from 'three'
 import type { CreateSystem } from '../core/types'
 import { surface } from '../core/kit'
@@ -14,7 +15,7 @@ export interface GaleApi { /** metres a second now */ readonly vel: number; /** 
 const FLY = 9500, SKIP = 900, LIE = 3000, VEIL = 230
 export const create: CreateSystem = async ctx => {
   if (!WINTER || ctx.query.get('gale') === '0' || !ctx.load.has('gale/leaf_c.webp')) return
-  const card = new Card(ctx.renderer), pic = async (n: string, k: 'colour' | 'plain') => { const b = await createImageBitmap(new Blob([await ctx.load.raw('gale/' + n, 'first')], { type: 'image/webp' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), t = card.make(b, b.width, b.height, [{}], k)[0]; b.close(); return { value: t } }, more = +(ctx.query.get('gale') ?? 1)
+  const card = new Card(ctx.renderer), pic = async (n: string, k: 'colour' | 'plain') => { const b = await unpacked(await ctx.load.raw('gale/' + n, 'first')), t = card.make(b, b.width, b.height, [{}], k)[0]; b.close(); return { value: t } }, more = +(ctx.query.get('gale') ?? 1)
   const [uLeafC, uLeafN] = await Promise.all([pic('leaf_c.webp', 'colour'), pic('leaf_n.webp', 'plain')]), uBlow = { value: new THREE.Vector4 }, uBlowWas = { value: new THREE.Vector4 }, uGale = { value: new THREE.Vector4(1, 0, 1, 0) }, uWhirl = { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, -99)) }, uVPw = { value: new THREE.Matrix4 }
   Object.assign(shared, { uGale, uBlow })
   const rows = (n: number, s0: number) => { let s = s0; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647 }, d = new Float32Array(n * 4); for (let i = 0; i < d.length; i++) d[i] = r(); return new THREE.InstancedBufferAttribute(d, 4) }

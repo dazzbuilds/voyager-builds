@@ -6,7 +6,7 @@ import { createGuide, GUIDE_CSS } from './guide'
 /* Everything that lies over the picture: opening screen, title cards, what to do, the action prompt, hints, subtitles, aiming dot, frost and hurt edges, black bars, fades, pause, end card. DOM and CSS inside ctx.hud, as quiet as a film.
    Subtitles come by themselves from event 'line'. Pause: a lost pointer lock (Escape) emits 'pause'. Tests (?manual): start() and end() resolve at once and show nothing; ?ui=show shows them all the same. */
 export interface UiApi {
-  start(): Promise<void>
+  /** `ready`: 0..1, how much of what is still being built is there. Who clicks earlier keeps the opening screen until then (at most 30 s; a second click goes at once): the picture stands still again and again while the card builds */ start(ready?: () => number): Promise<void>
   title(big: string, small?: string, seconds?: number): void
   goal(text: string | null): void
   prompt(text: string | null, key?: string, hold?: number): void
@@ -91,10 +91,17 @@ export const create: CreateSystem = async ctx => {
   let wait: { resolve(): void } | null = null
 
   const api: UiApi = {
-    start() {
+    start(ready = () => 1) {
       if (quiet) return Promise.resolve()
-      const s = raise('start'); el('big', s, 'GOR'); el('small', s, ctx.query.get('story') === 'day' ? 'A day in the life of an orc' : 'The raid'); el('go sc', s, 'Click to wake'); menu(s); controls(s); flow(s); on(s, true)
-      return new Promise<void>(resolve => s.addEventListener('click', () => { lock(); playing = true; drop(s, 1.8); resolve() }, { once: true }))
+      const s = raise('start'); el('big', s, 'GOR'); el('small', s, ctx.query.get('story') === 'day' ? 'A day in the life of an orc' : 'The raid'); const go = el('go sc', s, 'Click to wake'); menu(s); controls(s); flow(s); on(s, true)
+      return new Promise<void>(resolve => {
+        let asked = 0, timer = 0; const KINDS = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'pointermove', 'mousemove', 'wheel', 'contextmenu']
+        /** the pointer is held already, so what the mouse does goes to the game: not yet */ const mouse = (e: Event) => { if (guide.on) return; e.stopImmediatePropagation(); if (e.type === 'click' && performance.now() - asked > 700) begin() }
+        const end = () => { clearInterval(timer); for (const k of KINDS) removeEventListener(k, mouse, true); s.removeEventListener('click', click) }
+        const begin = () => { end(); lock(); playing = true; drop(s, 1.8); resolve(); if (asked) later('pause', .5, () => { if (held && !locked() && fine.matches) pause(true) }) }
+        const click = () => { lock(); if (ready() >= 1) return begin(); asked = performance.now(); for (const k of KINDS) addEventListener(k, mouse, true)
+          const tell = () => { if (screen !== s) return end(); /* he chose a part in the guide */ const k = ready(); if (!guide.on && (k >= 1 || performance.now() - asked > 30000)) return begin(); go.textContent = `He wakes in a moment   ${Math.floor(k * 100)} %` }; timer = setInterval(tell, 200) as unknown as number; tell() }
+        s.addEventListener('click', click) })
     },
     title(t, under, seconds = 3.5) {
       big.textContent = t; small.textContent = under ?? ''; small.style.display = under ? '' : 'none'; flow(card); on(card, true); later('card', 1.2 + seconds, () => on(card, false))

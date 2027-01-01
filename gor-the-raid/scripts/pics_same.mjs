@@ -1,0 +1,4 @@
+// node scripts/pics_same.mjs: src/animals/pics.ts gives the same picture on every way (see pics_same.page.ts)
+import { chromium } from 'playwright-core'; import { createServer } from 'vite'
+const s = await createServer({ server: { port: 5311, host: '127.0.0.1', hmr: false }, logLevel: 'error' }); await s.listen(); const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--use-angle=gl', '--ignore-gpu-blocklist', '--enable-gpu'] }), p = await b.newPage(); p.on('console', m => console.log('page:', m.text().slice(0, 200))); await p.goto('http://127.0.0.1:5311/data/manifest.json')
+console.log((await p.evaluate(async () => (await import('/scripts/pics_same.page.ts')).run([['orcs/fang/C.webp', 'colour'], ['orcs/fang/N2.webp', 'plain'], ['orcs/troll/R.webp', 'plain']]))).join('\n')); await b.close(); await s.close(); process.exit()

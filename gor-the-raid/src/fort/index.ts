@@ -1,6 +1,9 @@
+import { unpacked } from '../core/unpack'
+import { fill, late, lean, shown, stub } from '../core/late'
+import { Card } from '../animals/pics'
 import { CLOTH_GLSL, Cloths } from '../ward/cloth'
 import * as THREE from 'three'
-import type { CreateSystem, Pass, Solid, Surfaced, Where } from '../core/types'
+import type { Bin, CreateSystem, Pass, Solid, Surfaced, Where } from '../core/types'
 import { surface } from '../core/kit'
 import { FORT, WINTER } from '../winter/land'
 /* The orc hunting fort: palisade, gate with the tyrant's skull, longhouse, watch platform, yard, forge.
@@ -17,17 +20,17 @@ const LAYERS = 8, SIZE = 1024
 
 export const create: CreateSystem = async ctx => {
   if (!WINTER || !ctx.load.has('fort/mesh.bin')) return
-  const [bin, colour, bump] = await Promise.all([ctx.load.bin('fort/mesh', 'first'), ctx.load.raw('fort/tex_c.webp', 'first'), ctx.load.raw('fort/tex_n.webp', 'first')])
-  const meta = bin.json as Meta, [CX, CZ] = meta.centre, ground = (x: number, z: number) => ctx.world.height(x, z)
+  /* LO: behind the title nobody sees the fort. What blocks the way, its fires and places are there at once, shapes and pictures come after */ const after = lean(ctx), all = () => Promise.all([ctx.load.bin('fort/mesh', after ? 'soon' : 'first'), ctx.load.raw('fort/tex_c.webp', after ? 'soon' : 'first'), ctx.load.raw('fort/tex_n.webp', after ? 'soon' : 'first')]); let bin: Bin
+  const now = after ? null : await all(); if (now) bin = now[0]; const meta = (now ? now[0].json : await ctx.load.json('fort/mesh.json', 'first')) as Meta, [CX, CZ] = meta.centre, ground = (x: number, z: number) => ctx.world.height(x, z)
   const strip = async (buf: ArrayBuffer, srgb: boolean) => {
-    const img = await createImageBitmap(new Blob([buf], { type: 'image/webp' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = new OffscreenCanvas(SIZE, SIZE * LAYERS), g = c.getContext('2d', { willReadFrequently: true })!
+    const img = await unpacked(buf), c = new OffscreenCanvas(SIZE, SIZE * LAYERS), g = c.getContext('2d', { willReadFrequently: true })!
     g.drawImage(img, 0, 0); img.close()
     const t = new THREE.DataArrayTexture(new Uint8Array(g.getImageData(0, 0, SIZE, SIZE * LAYERS).data.buffer), SIZE, SIZE, LAYERS)
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true
     ctx.renderer.initTexture(t)
     return t
   }
-  const uFortC = { value: await strip(colour, true) }, uFortN = { value: await strip(bump, false) }, uFires = { value: meta.fires.map(f => new THREE.Vector4(f.x, ground(f.x, f.z) + f.y, f.z, f.size)) }
+  const uFortC = { value: now ? await strip(now[1], true) : null as THREE.Texture | null }, uFortN = { value: now ? await strip(now[2], false) : null as THREE.Texture | null }, uFires = { value: meta.fires.map(f => new THREE.Vector4(f.x, ground(f.x, f.z) + f.y, f.z, f.size)) }
 
   const cloths = new Cloths(ctx, [/* the old hide in the door of the long house, tied to the post */ { at: [-24.2, 26.7], axis: [-1, 0], half: .54, low: .19, top: 2.70, deep: .24, layers: [4, 7], wind: 0, gone: true },
     /* two hides instead, one a little behind the other. The doorway is open from -24.68 to -23.32 */ { at: [-24.36, 26.715], axis: [-1, 0], half: .40, low: .07, top: 2.66, deep: .2, layers: [], wind: .4, thick: .5, door: [-24.79, -23.21], made: { layer: 4, tint: [1.0, .94, .88], salt: 1.3 } }, { at: [-23.64, 26.685], axis: [-1, 0], half: .40, low: .05, top: 2.66, deep: .2, layers: [], wind: .4, thick: .5, door: [-24.79, -23.21], made: { layer: 4, tint: [.84, .80, .78], salt: 4.1 } }])
@@ -110,13 +113,15 @@ Surface look(vec3 P, vec3 N){
     g.setIndex(new THREE.BufferAttribute(bin.part<Uint32Array>(name + '.i'), 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6)
     return g
   }
-  const near: THREE.Mesh[] = [], far: THREE.Mesh[] = []
-  const add = (list: THREE.Mesh[], name: string, s: Surfaced, where: Where[], order: number, leaf = false) => { const g = geometry(name, leaf); if (name === 'house') { const soft = cloths.split(g, bin.part<Float32Array>('house.p'), CX, CZ); if (soft) list.push(...ctx.frame.add('fort', soft, spec('fort cloth', body, true, false, true), ['main', 'cast'], order)) } list.push(...ctx.frame.add('fort', g, s, where, order)) }
+  const near: THREE.Mesh[] = [], far: THREE.Mesh[] = [], todo: (() => void)[] = []
+  const add = (list: THREE.Mesh[], name: string, s: Surfaced, where: Where[], order: number, leaf = false) => { if (!now) { const m = ctx.frame.add('fort', stub(), s, where, order), c = name === 'house' ? ctx.frame.add('fort', stub(), spec('fort cloth', body, true, false, true), ['main', 'cast'], order) : []; list.push(...c, ...m); todo.push(() => { const g = geometry(name, leaf); if (c.length) { const soft = cloths.split(g, bin.part<Float32Array>('house.p'), CX, CZ); if (soft) for (const x of c) x.geometry = soft } for (const x of m) x.geometry = g }); return } const g = geometry(name, leaf); if (name === 'house') { const soft = cloths.split(g, bin.part<Float32Array>('house.p'), CX, CZ); if (soft) list.push(...ctx.frame.add('fort', soft, spec('fort cloth', body, true, false, true), ['main', 'cast'], order)) } list.push(...ctx.frame.add('fort', g, s, where, order)) }
   add(near, 'leafL', spec('fort gate west', hinges.leafL, true, false), ['main', 'cast'], 1, true)
   const east = spec('fort gate east', hinges.leafR, true, false); add(near, 'leafR', east, ['main', 'cast'], 2, true)
   add(near, 'out', outside, ['depth', 'main', 'cast'], 3); add(near, 'house', outside, ['depth', 'main', 'cast'], 4); add(near, 'yard', outside, ['depth', 'main', 'cast'], 5)
   add(near, 'inside', indoors, ['main', 'cast'], 6)
   add(far, 'far', outside, ['depth', 'main', 'cast'], 7)
+  if (!now) void late.add('fort', shown(ctx).then(all).then(async ([b, colour, bump]) => { bin = b; const card = new Card(ctx.renderer), sheet = async (buf: ArrayBuffer, kind: 'colour' | 'plain') => { const i = await unpacked(buf), t = (await card.later(i, SIZE, SIZE, Array.from({ length: LAYERS }, (_, k) => ({ part: [0, k * SIZE, SIZE, SIZE] as [number, number, number, number] })), kind, true))[0]; i.close(); return t }
+    await Promise.all([fill(ctx, todo), sheet(colour, 'colour').then(t => { uFortC.value = t }), sheet(bump, 'plain').then(t => { uFortN.value = t })]) }))
 
   let open = 1
   const AJAR = 1.05, gate = (v: number) => { open = Math.min(1, Math.max(0, v)); hinges.leafR.value.w = -meta.open * open; hinges.leafL.value.w = AJAR * open }

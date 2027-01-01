@@ -1,0 +1,5 @@
+#!/bin/bash
+# scripts/serve_h2.sh <folder> <port> <command...>: like serve.sh, but the page comes over HTTP/2 as from the public address: https://127.0.0.1:<port>. CERT=folder with k.pem and c.pem (only for tests on this computer)
+cd "$(dirname "$0")/.." || exit 1; D=$1; P=$2; shift 2; node play.mjs --no-open --dir "$D" --port "$((P + 1))" > /dev/null 2>&1 & S=$!
+node -e "const h2=require('http2'),http=require('http'),fs=require('fs'),d='${CERT}/';h2.createSecureServer({key:fs.readFileSync(d+'k.pem'),cert:fs.readFileSync(d+'c.pem'),allowHTTP1:true},(q,r)=>{const h={};for(const[k,v]of Object.entries(q.headers))if(k[0]!==':')h[k]=v;http.get({host:'127.0.0.1',port:$((P + 1)),path:q.url,headers:h},a=>{const o={...a.headers};for(const k of['connection','keep-alive','transfer-encoding'])delete o[k];r.writeHead(a.statusCode,o);a.pipe(r)}).on('error',()=>{r.writeHead(502);r.end()})}).listen($P,'127.0.0.1')" & H=$!; trap 'kill $S $H' EXIT; sleep .9
+( flock 9; timeout "${T:-110}" scripts/gpu.sh "$@" ) 9>out/.card.lock

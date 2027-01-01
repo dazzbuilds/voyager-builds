@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import type { CreateSystem, EventMap } from '../core/types'
+import type { CreateSystem, EventMap, When } from '../core/types'
+import { lean } from '../core/late'
 import { WINTER, LAKE } from '../winter/land'
 import { air } from '../sound/mixer'
 import { endOf } from '../sound/limit'
@@ -139,9 +140,9 @@ export const create: CreateSystem = async ctx => {
   // ---- files
   const bufs = new Map<string, AudioBuffer>(), asked = new Map<string, Promise<AudioBuffer | null>>(), rms = new Map<string, number>(), played: Record<string, number> = {}
   let ext = new Audio().canPlayType('audio/ogg; codecs="vorbis"') === 'probably' ? 'ogg' : 'm4a'
-  function get(name: string): Promise<AudioBuffer | null> {
-    if (!G) return Promise.resolve(null); let p = asked.get(name); if (p) return p; const ac = G.ac
-    const read = async (e: string) => { const path = `osound/${name}.${e}`; if (!ctx.load.has(path)) throw new Error('not listed'); const raw = await ctx.load.raw(path, 'later'); return await ac.decodeAudioData(raw.slice(0)) }
+  function get(name: string, when: When = 'soon'): Promise<AudioBuffer | null> {
+    if (!G) return Promise.resolve(null); let p = asked.get(name); if (p) { /* somebody waits for it now */ if (when === 'soon' && !bufs.has(name) && ctx.load.has(`osound/${name}.${ext}`)) void ctx.load.raw(`osound/${name}.${ext}`, when).catch(() => {}); return p } const ac = G.ac
+    const read = async (e: string) => { const path = `osound/${name}.${e}`; if (!ctx.load.has(path)) throw new Error('not listed'); const raw = await ctx.load.raw(path, when); return await ac.decodeAudioData(raw.slice(0)) }
     asked.set(name, p = read(ext).catch(() => read(ext === 'ogg' ? 'm4a' : 'ogg')).then(b => { bufs.set(name, b); if (files[name]?.loop) { const d = b.getChannelData(0); let s = 0, n = 0; for (let i = 0; i < d.length; i += 7, n++) s += d[i] * d[i]; rms.set(name, 10 * Math.log10(s / Math.max(1, n) + 1e-9)) } return b }).catch(() => { miss(name); return null }))
     return p
   }
@@ -284,7 +285,8 @@ export const create: CreateSystem = async ctx => {
   }
   if (WINTER) { ctx.events.on('step', e => { if (e.who === 'visitor') ownStep(e as VisitorStep) }); ctx.events.on('orcstep', orcStep) }
   /** voices first, the pieces of music only when they are asked for */
-  async function preload() { for (const n of Object.keys(files).sort((a, b) => +(files[b].kind === 'voice') - +(files[a].kind === 'voice'))) if (files[n].kind !== 'music') { await get(n); await new Promise(r => setTimeout(r, 0)) } }
+  /** what the first minutes need comes first (the dream), then the voices, then the rest; from far away one after the other would take minutes, so six at a time */
+  async function preload() { const DREAM = /^(v_d_|m_dream|spirit_|ember_|ice_|deep_|aurora|troll_snore|gate_open|rune_|war_horn|still_|step_|wind_|g_breath)/, rank = (n: string) => DREAM.test(n) ? 0 : files[n].kind === 'voice' ? 1 : 2, l = Object.keys(files).filter(n => files[n].kind !== 'music').sort((a, b) => rank(a) - rank(b)); await Promise.all(Array.from({ length: lean(ctx) ? 6 : 1 }, async () => { for (let n; n = l.shift();) { await get(n, rank(n) ? 'later' : 'next'); await new Promise(r => setTimeout(r, 0)) } })) }
   const fwd = new THREE.Vector3, up = new THREE.Vector3
   let muted = false, talked = false
   return { api,

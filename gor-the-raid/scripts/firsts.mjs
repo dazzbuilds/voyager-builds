@@ -1,0 +1,3 @@
+// node scripts/firsts.mjs <address>: which files the first screen waits for (out/s/firsts.json), and the time
+import { chromium } from 'playwright-core'; import fs from 'node:fs'
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--use-angle=gl', '--ignore-gpu-blocklist', '--enable-gpu', '--mute-audio'] }), p = await b.newPage({ viewport: { width: 1920, height: 1080 } }), t = Date.now(); await p.goto(process.argv[2]); await p.waitForFunction('window.ready||window.broken', null, { timeout: 50000 }); console.log('ready', (Date.now() - t) / 1000, 'unpacked', await p.evaluate(() => walk.ctx.load.first)); fs.writeFileSync('out/s/firsts.json', JSON.stringify(await p.evaluate(() => walk.ctx.load.names))); await b.close()

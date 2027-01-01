@@ -5,6 +5,7 @@ import { WINTER } from '../winter/land'
 import { horn, joint_, sled, slab, spear, tool } from './shape'
 import { Card } from '../animals/pics'
 import { skin, type PropInfo, type Skin } from './skin'
+import { late, lean } from '../core/late'
 /* Things people carry, throw and drag: weapons, spears, meat, the sled, the horn. api.make('spear') gives one; whoever has it sets `at` and `turn` in every picture (or pose(at, quat)).
    Axes, shield, knife, torch: +y along the shaft to the head, the cutting edge (or the face of the shield) towards -z, origin in the middle of the grip. Spear and horn as before: the point / the bell towards -z.
    Shapes come from shape.ts, wood, iron, leather and meat are worked out in the surface */
@@ -40,8 +41,8 @@ export const create: CreateSystem = async ctx => {
   if (!WINTER) return
   const all: Prop[] = [], MOST: Record<string, number> = { spear: 48, raw: 6, roast: 8, slab: 6, sled: 2, horn: 4, hammer: 1, hatchet: 1, axe: 8, raider_axe: 64, shield: 64, knife: 48, torch: 16, waterskin: 8 }, make: Record<string, () => THREE.BufferGeometry> = { spear: () => spear(3), raw: () => joint_(4, false), roast: () => joint_(5, true), slab: () => slab(6), sled: () => sled(7), horn: () => horn(8), hammer: () => tool(9, false), hatchet: () => tool(11, true) }
   // the baked weapons, where their files are there; without them the old shapes stand in
-  const card = new Card(ctx.renderer), skins: Record<string, Skin> = {}, info: PropsApi['info'] = {}
-  await Promise.all(['axe', 'raider_axe', 'shield', 'spear', 'knife', 'torch', 'horn', 'waterskin', 'roast'].filter(n => ctx.load.has(`props/${n}.json`)).map(async n => { skins[n] = await skin(ctx, card, n); info[n as Model] = skins[n].info; delete make[n] }))
+  const card = new Card(ctx.renderer), skins: Record<string, Skin> = {}, info: PropsApi['info'] = {}, /** the title shows only the axe on his back; everything else comes behind it */ behind: Promise<unknown>[] = []
+  await Promise.all(['axe', 'raider_axe', 'shield', 'spear', 'knife', 'torch', 'horn', 'waterskin', 'roast'].filter(n => ctx.load.has(`props/${n}.json`)).map(async n => { skins[n] = await skin(ctx, card, n, lean(ctx) && n !== 'axe' ? behind : undefined); info[n as Model] = skins[n].info; delete make[n] })); if (behind.length) void late.add('things', Promise.all(behind))
   if (!skins.axe) make.axe = make.hatchet
   const s: Surfaced = surface({ name: 'carried things', vertex: VERTEX, fragment: FRAGMENT, side: THREE.DoubleSide }); s.main.fragmentShader = s.main.fragmentShader.replace(/\}\s*$/, '\n#ifndef DEPTH\n if (uCount == 0. && uMir < .5) o.a = goes(vGo);\n#endif\n}')
   const models = new Map<string, { g: THREE.InstancedBufferGeometry; now: Float32Array; was: Float32Array; k: Float32Array; a: THREE.InstancedInterleavedBuffer; b: THREE.InstancedInterleavedBuffer; c: THREE.InstancedBufferAttribute; list: Prop[]; meshes: THREE.Mesh[] }>()

@@ -2,7 +2,7 @@
 
 A winter action game in the browser. At night an ember flies out of a dying fire, and Gor follows it over the black ice to the First Wolf. He wakes to a burning village: fists in the longhouse, sneaking at the stores, axe fights, war wolves, a frost troll, and a seventy-metre ice serpent that is first fought and then ridden. About 8 to 12 minutes, 13 parts.
 
-**[Play it](https://8080-agrnbyca2fp2i7gfiz72aa7hy4.instabox.tech)**: a computer with mouse, keyboard and a graphics card, in Chrome. The first visit loads 326 MB: about half a minute on a fast line in Europe, several minutes where the way to the server is long. The page may need a few seconds to wake up.
+**[Play it](https://8080-agrnbyca2fp2i7gfiz72aa7hy4.instabox.tech)**: a computer with mouse, keyboard and a graphics card, in Chrome. On a first visit the title stands after about 30 MB; everything else comes behind it, while you read the keys or play. The page may need a few seconds to wake up.
 
 ![The storm of burning arrows](docs/fire-storm.webp)
 ![Riding the serpent](docs/ride.webp)
@@ -46,7 +46,7 @@ With the data archive at hand (Node 22 or newer):
     npm run build     # finished game in dist/
     npm run play      # serves dist/ and opens it
 
-`npm run web` makes the packed version for the internet (needs Python with Pillow). `node play.mjs --dir web --host 0.0.0.0 --port 8080` serves it.
+`npm run web` makes the packed version for the internet (needs Python with Pillow 11.3 or newer, for AVIF, and Chrome: it opens the game once to note which files and which graphics programs the title needs). `node play.mjs --dir web --host 0.0.0.0 --port 8080` serves it.
 
 ## Where things are
 

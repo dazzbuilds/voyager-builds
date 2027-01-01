@@ -1,0 +1,3 @@
+// node scripts/js_used.mjs <address>: which program files the page loads until the title, in which order
+import { chromium } from 'playwright-core'
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--use-angle=gl', '--ignore-gpu-blocklist', '--enable-gpu', '--mute-audio'] }), p = await b.newPage(); await p.goto(process.argv[2]); await p.waitForFunction('window.ready', null, { timeout: 50000 }); console.log(JSON.stringify(await p.evaluate(() => performance.getEntriesByType('resource').filter(e => /\/assets\//.test(e.name)).map(e => [e.name.split('/').pop(), Math.round(e.startTime), Math.round(e.responseEnd), e.encodedBodySize])))); await b.close()

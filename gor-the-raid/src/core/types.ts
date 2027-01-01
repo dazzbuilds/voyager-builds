@@ -93,10 +93,10 @@ export interface Loader {
   raw(path: string, when?: When): Promise<ArrayBuffer>
   /** path without ending: takes .ktx2 when the packer made one, else .webp, else .png */
   texture(path: string, o?: { srgb?: boolean; repeat?: boolean; mips?: boolean; when?: When }): Promise<THREE.Texture>
-  /** 0..1 of everything asked for with 'first' */ progress(): number; bytes: number
+  /** 0..1 of everything asked for with 'first' */ progress(): number; bytes: number; /** bytes that came with 'first', and which files */ first: number; names: string[]; /** 0..1 of everything asked for up to this rank */ share(upTo: When): number
 }
-/** first: needed for the first picture. soon: next 30 m. later: rest */
-export type When = 'first' | 'soon' | 'later'
+/** first: needed for the first picture. soon: next 30 m. next, later, last: in this order behind it */
+export type When = 'first' | 'soon' | 'next' | 'later' | 'last'
 export interface Bin { json: any; part<T extends TypedArray = TypedArray>(name: string): T; has(name: string): boolean }
 export type TypedArray = Float32Array | Uint32Array | Uint16Array | Int16Array | Uint8Array | Int8Array
 

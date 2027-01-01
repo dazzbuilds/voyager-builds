@@ -1,7 +1,9 @@
+import { fill, late, lean, shown, stub } from '../core/late'
+import { unpacked } from '../core/unpack'
 import { HARD, hard } from '../walk/hard'
 import { CLOTH_GLSL, Cloths } from './cloth'
 import * as THREE from 'three'
-import type { CreateSystem, Pass, Solid, Surfaced, Where } from '../core/types'
+import type { Bin, CreateSystem, Pass, Solid, Surfaced, Where } from '../core/types'
 import { surface } from '../core/kit'
 import { WINTER } from '../winter/land'
 import { Card } from '../animals/pics'
@@ -23,13 +25,13 @@ const LAYERS = 10, SIZE = 1024, MIDDLE = { x: 4, z: 32, r: 19 }
 
 export const create: CreateSystem = async ctx => {
   if (!WINTER || !ctx.load.has('ward/mesh.bin')) return
-  const [bin, colour, bump] = await Promise.all([ctx.load.bin('ward/mesh', 'first'), ctx.load.raw('ward/tex_c.webp', 'first'), ctx.load.raw('ward/tex_n.webp', 'first')])
-  const meta = bin.json as Meta, [CX, CZ] = meta.centre, ground = (x: number, z: number) => ctx.world.height(x, z), card = new Card(ctx.renderer)
+  const after = lean(ctx), when = after ? 'soon' : 'first'; let bin: Bin; if (!after) bin = await ctx.load.bin('ward/mesh', 'first'); const todo: (() => void)[] = [], pictures = () => Promise.all([ctx.load.raw('ward/tex_c.webp', when), ctx.load.raw('ward/tex_n.webp', when)])
+  const meta = (after ? await ctx.load.json('ward/mesh.json', 'first') : bin!.json) as Meta, [CX, CZ] = meta.centre, ground = (x: number, z: number) => ctx.world.height(x, z), card = new Card(ctx.renderer)
   const sheet = async (buf: ArrayBuffer, kind: 'colour' | 'plain') => {
-    const img = await createImageBitmap(new Blob([buf], { type: 'image/webp' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
-    const t = card.make(img, SIZE, SIZE, Array.from({ length: LAYERS }, (_, i) => ({ part: [0, i * SIZE, SIZE, SIZE] as [number, number, number, number] })), kind, true)[0]; img.close(); return t
+    const img = await unpacked(buf)
+    const t = (await card[shown_ ? 'later' : 'make'](img, SIZE, SIZE, Array.from({ length: LAYERS }, (_, i) => ({ part: [0, i * SIZE, SIZE, SIZE] as [number, number, number, number] })), kind, true))[0]; img.close(); return t
   }
-  const uWardC = { value: await sheet(colour, 'colour') }, uWardN = { value: await sheet(bump, 'plain') }
+  const uWardC = { value: null as THREE.Texture | null }, uWardN = { value: null as THREE.Texture | null }, hang = async () => { await shown_; const shapes = shown_ ? ctx.load.bin('ward/mesh', when).then(b => { bin = b; return fill(ctx, todo) }) : null; const [colour, bump] = await pictures(); uWardC.value = await sheet(colour, 'colour'); uWardN.value = await sheet(bump, 'plain'); await shapes }, shown_ = lean(ctx) ? shown(ctx) : null; if (shown_) void late.add('ward', hang()); else await hang()
   const uRoof = { value: meta.roofs.map(r => new THREE.Vector4(r[0], r[1], r[2], r[3])) }, uRoofH = { value: meta.roofs.map(r => ground((r[0] + r[2]) / 2, (r[1] + r[3]) / 2) + r[4]) }
   const uFires = { value: meta.fires.map(f => new THREE.Vector4(f.x, ground(f.x, f.z) + f.y, f.z, f.size)) }, N_ROOF = meta.roofs.length, N_FIRE = meta.fires.length
 
@@ -158,7 +160,7 @@ Surface look(vec3 P, vec3 N){
     return g
   }
   const near: THREE.Mesh[] = [], far: THREE.Mesh[] = []
-  const clothSpec = spec('ward cloth', { defines: ['CLOTH'], uniforms: cloths.uniforms }), add = (list: THREE.Mesh[], name: string, s: Surfaced, where: Where[], order: number, breaks = false) => { const g = geometry(name, breaks); if (name === 'homes' || name === 'yard') { const soft = cloths.split(g, bin.part<Float32Array>(name + '.p'), CX, CZ); if (soft) list.push(...ctx.frame.add('ward', soft, clothSpec, ['main', 'cast'], order)) } list.push(...ctx.frame.add('ward', g, s, where, order)) }
+  const clothSpec = spec('ward cloth', { defines: ['CLOTH'], uniforms: cloths.uniforms }), add = (list: THREE.Mesh[], name: string, s: Surfaced, where: Where[], order: number, breaks = false) => { if (after) { const soft_ = name === 'homes' || name === 'yard', m = ctx.frame.add('ward', stub(), s, where, order), c = soft_ ? ctx.frame.add('ward', stub(), clothSpec, ['main', 'cast'], order) : []; list.push(...c, ...m); todo.push(() => { const g = geometry(name, breaks); if (c.length) { const soft = cloths.split(g, bin.part<Float32Array>(name + '.p'), CX, CZ); if (soft) for (const x of c) x.geometry = soft } for (const x of m) x.geometry = g }); return } const g = geometry(name, breaks); if (name === 'homes' || name === 'yard') { const soft = cloths.split(g, bin.part<Float32Array>(name + '.p'), CX, CZ); if (soft) list.push(...ctx.frame.add('ward', soft, clothSpec, ['main', 'cast'], order)) } list.push(...ctx.frame.add('ward', g, s, where, order)) }
   let order = 1; for (const n of ['wall', 'hall', 'works', 'homes', 'yard']) add(near, n, solid, ['depth', 'main', 'cast'], order++)
   add(near, 'fur', furred, ['depth', 'main', 'cast'], order++)
 

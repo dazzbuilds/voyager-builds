@@ -1,3 +1,4 @@
+import { unpacked } from '../core/unpack'
 import * as THREE from 'three'
 import type { CreateSystem, Pass } from '../core/types'
 import { surface } from '../core/kit'
@@ -14,7 +15,7 @@ export interface PlumeApi { /** the edge went from a to b: what stood there is c
 /** middle x z, reach, tufts, empty middle */ const BEDS: [number, number, number, number, number][] = [[-33, 56, 6.5, 250, 0], [-11.5, 56, 7, 290, 0], [0, 61, 7, 240, 0], [-46, 63, 8, 260, 0], [30.5, 13.5, 6.5, 260, 0], [37, 22, 7, 220, 0], [25, 4, 6, 180, 0], [-31.5, 100, 4.6, 170, 0], [-13, 108.5, 4.2, 150, 0], [-27, 114, 5, 170, 0], [-10, 97, 3.6, 110, 0], [-39, 110, 5, 150, 0]]
 export const create: CreateSystem = async ctx => {
   if (!WINTER || ctx.query.get('plume') === '0' || !ctx.load.has('gale/plume_c.webp')) return
-  const card = new Card(ctx.renderer), pic = async (n: string, k: 'colour' | 'plain') => { const b = await createImageBitmap(new Blob([await ctx.load.raw('gale/' + n, 'first')], { type: 'image/webp' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), t = card.make(b, b.width, b.height, [{}], k)[0]; b.close(); return { value: t } }
+  const card = new Card(ctx.renderer), pic = async (n: string, k: 'colour' | 'plain') => { const b = await unpacked(await ctx.load.raw('gale/' + n, 'first')), t = card.make(b, b.width, b.height, [{}], k)[0]; b.close(); return { value: t } }
   const [uPlumeC, uPlumeN] = await Promise.all([pic('plume_c.webp', 'colour'), pic('plume_n.webp', 'plain')]), uPush = { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, 0, 0, 0)) }, none = { value: new THREE.Vector4(1, 0, 1, 0) }, uGale = none, uBlow = { value: new THREE.Vector4 }
   void ctx.ready('gale').then(s => { if (s?.api) { const S = shared as Record<string, THREE.IUniform>; uGale.value = S.uGale.value; uBlow.value = S.uBlow.value } })
   // ---- one tuft. position: x -1..1 across, y 0..1 along, z part (0 stalk, 1 plume, 2 leaf); own: angle, distance from the middle, length, chance

@@ -1,3 +1,5 @@
+import { late, lean, shown } from '../core/late'
+import { unpacked } from '../core/unpack'
 import * as THREE from 'three'
 import type { CreateSystem, Pass } from '../core/types'
 import { Card } from '../animals/pics'
@@ -38,8 +40,10 @@ const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), 
 export const create: CreateSystem = async ctx => {
   if (!WINTER) return
   const L = ctx.load, level = LAKE.ice, card = new Card(ctx.renderer), big = ctx.quality.level === 'high' && !!card.bc7
-  const pic = async (name: string, kind: 'colour' | 'plain', wrap = false) => { const b = await createImageBitmap(new Blob([await L.raw(`wyrm/${name}.webp`, 'first')], { type: 'image/webp' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), t = card.make(b, b.width, b.height, [{}], kind, wrap)[0]; b.close(); return { value: t } }
-  const [info, bin, uC, uN, uR, uTC, uTN, uDC, uDN] = await Promise.all([L.json<HeadInfo>('wyrm/head.json', 'first'), L.raw('wyrm/head.bin', 'first'), pic(big ? 'head_C' : 'head_C2', 'colour'), pic(big ? 'head_N' : 'head_N2', 'plain'), pic('head_R', 'plain'), pic('neck_C', 'colour', true), pic('neck_N', 'plain', true), pic('det_C', 'plain', true), pic('det_N', 'plain', true)])
+  /* it rises in the last third of the story: online its pictures come after_ everything else */ const after_ = lean(ctx) ? shown(ctx) : null; let row: Promise<unknown> = Promise.resolve(after_); const hung: Promise<unknown>[] = []
+  const hang = async (u: { value: THREE.Texture | null }, name: string, kind: 'colour' | 'plain', wrap: boolean) => { const raw = await L.raw(`wyrm/${name}.webp`, after_ ? 'last' : 'first'), mine = async () => { const b = await unpacked(raw); u.value = (await card[after_ ? 'later' : 'make'](b, b.width, b.height, [{}], kind, wrap))[0]; b.close() }; await (after_ ? row = row.then(mine) : mine()) }, pic = async (name: string, kind: 'colour' | 'plain', wrap = false) => { const u = { value: null as THREE.Texture | null }, p = hang(u, name, kind, wrap); if (after_) hung.push(p); else await p; return u }
+  const [info, bin_, uC, uN, uR, uTC, uTN, uDC, uDN] = await Promise.all([L.json<HeadInfo>('wyrm/head.json', 'first'), after_ ? null : L.raw('wyrm/head.bin', 'first'), pic(big ? 'head_C' : 'head_C2', 'colour'), pic(big ? 'head_N' : 'head_N2', 'plain'), pic('head_R', 'plain'), pic('neck_C', 'colour', true), pic('neck_N', 'plain', true), pic('det_C', 'plain', true), pic('det_N', 'plain', true)]); 
+  /* LO: under the ice nobody sees his head: an empty one until the file has come */ const bin = bin_ ?? new ArrayBuffer(Math.max(...info.lods.flatMap(q => Object.values(q).map(p => p.at + p.n * 4)))); if (after_) { hung.push(L.raw('wyrm/head.bin', 'last').then(b => { new Uint8Array(bin).set(new Uint8Array(b, 0, Math.min(b.byteLength, bin.byteLength))); for (const g of headGeo) { for (const k of ['position', 'p', 'n', 'uv', 'jw']) { const a = g.getAttribute(k) as THREE.BufferAttribute | undefined; if (a) a.needsUpdate = true } g.index!.needsUpdate = true } })); void late.add('wyrm', Promise.all(hung)) }
   const P = profile(info), effects = fx(ctx, 'wyrm')
 
   // ------------------------------------------------------------------ the line

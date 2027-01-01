@@ -16,7 +16,7 @@ export const LINES = {
   y1: L('penguin', '[shouting, thrilled] I am absolutely flying!'), y2: L('penguin', '[panicked] Wall. Wall. Wall!'), y3: L('penguin', '[dazed] Ow. Worth it.'), y4: L('penguin', '[muttering] I meant to land there.'),
   y5: L('penguin', '[smug] And that is how a brick does it.'), y6: L('penguin', '[spluttering] Cold! Cold! Lovely, actually.'), y7: L('penguin', '[delighted yell] Wooooah, slippery!'), y8: L('penguin', '[bored] Soot! Sling, please.'),
   // the goose
-  g0: L('goose', '[brisk] Tuft! Wings straight, chin up. Oh. Well. Chin up.'), g1: L('goose', '[proud] Three bells hang in this cove. Whoever rings them all opens the big sling.'), g2: L('goose', '[sceptical] You? Dear, you have the wings of a spoon.'), g3: L('goose', '[softening] Fine. Knock down one roof and you are sweeping it.'),
+  g0: L('goose', '[brisk] Tuft! Wings straight, chin up. Oh. Well. Chin up.'), g1: L('goose', '[proud] Three bells hang in this cove. Ring them all, and the big sling reaches the mountain.'), g2: L('goose', '[sceptical] You? Dear, you have the wings of a spoon.'), g3: L('goose', '[softening] Fine. Knock down one roof and you are sweeping it.'),
   // the owl
   w0: L('owl', '[slow] Ah. The pedestrian.'), w1: L('owl', '[thoughtful] Flying is only falling with better manners.'), w2: L('owl', '[deadpan] Pull further back. Regret it later.'), w3: L('owl', '[dry] I was asleep for most of my life. I recommend it.'),
   // the jay

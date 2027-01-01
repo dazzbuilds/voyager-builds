@@ -10,7 +10,7 @@ import { frame } from './frame.js'
 import { play, stop, tempo, glide, flow, line, lines, music, ambience } from './sound.js'
 import { covescene } from './covescene.js'
 import { covesim } from './covesim.js'
-import { player, WINDS } from './covefly.js'
+import { player, WINDS, WIDE } from './covefly.js'
 import { covebody } from './covebody.js'
 import { covebirds } from './covebirds.js'
 import { covetalk } from './covetalk.js'
@@ -69,7 +69,7 @@ export default async function coveplay({ renderer, px, hud, still, go }) {
 
   // ---- what happens, heard, seen and felt
   const slowly = (k, t, cine = true) => { S.slow = Math.min(S.slow, k); S.slowFor = t; S.cine = cine }, on = {
-    launch() { stop('stretch'); play('snap'); play('whee', 1, 'penguin'); play('wind', .9); S.fov += 12; S.shake = .5; S.flew = S.clock; S.apex = false; slowly(.45, .5, false); S.slung = true; try { localStorage.setItem(KEEP, '1') } catch {} },
+    launch({ big }) { stop('stretch'); play('snap'); if (big) { play('creak', .8); S.twang = S.clock; if (S.bells >= 3) S.away = S.clock + 1.5 } play('whee', 1, 'penguin'); play('wind', .9); S.fov += 12; S.shake = .5; S.flew = S.clock; S.apex = false; slowly(.45, .5, false); S.slung = true; try { localStorage.setItem(KEEP, '1') } catch {} },
     land({ speed = 0 }) { if (speed > 5) play('oof', cl(speed / 9, .3, 1), 'penguin'); S.shake = Math.max(S.shake, cl(speed / 14, 0, .8)); touch.land({ x: me.p.x, y: me.p.y, z: me.p.z, speed }); if (speed > 8) S.blink = 1 },
     step(e) { touch.foot({ x: e.x - Math.sin(e.yaw) * .05, y: e.y, z: e.z - Math.cos(e.yaw) * .05, yaw: e.yaw, side: e.side, power: e.power * 1.3 }) },
     hit({ what, speed = 0 }) { const k = cl(speed / 14, .2, 1); play(what === 'house' ? 'twigs' : what === 'tower' ? 'crack' : what === 'rock' ? 'stone' : 'flap', k); if (speed > 7) { play('oof', k, 'penguin'); slowly(.3, .5); S.blink = 1; F.feathers('penguin', 6, me.p.x, me.p.y + .2, me.p.z, 2) } S.shake = Math.max(S.shake, k) },
@@ -87,6 +87,8 @@ export default async function coveplay({ renderer, px, hud, still, go }) {
   const facing = p => Math.atan2(-(p.x - me.p.x), -(p.z - me.p.z))
   const slings = () => { if (S.wish && (S.clock > S.wish || (me.mode === 'walk' && me.grounded))) { if (me.mode === 'walk' && me.grounded && !me.call()) S.no = S.clock + 2.5; S.wish = 0 }
     const fall = !S.over && story.state?.sling; pool.forEach((g, i) => { const s = i === 8 && fall ? { ...fall.p, a: P.MINE.a, face: facing(fall.p) } : me.slings[i]; g.visible = !!s; if (!s) return; g.fork.geometry = Math.hypot(s.x - cam.position.x, s.z - cam.position.z) > 4 ? LITE : FORK.near; const mine = me.mode === 'sling' && me.sling === s; g.position.set(s.x, s.y - .04 + (s.called && S.clock - (s.at ??= S.clock) < .3 ? (1 - (S.clock - s.at) / .3) ** 2 * 1.6 : 0), s.z); g.rotation.y = mine ? S.yaw : s.face ?? s.a + Math.PI; g.pull(V.set(0, .285 - (mine ? me.pull * .05 : 0), mine ? .10 + me.pull * .34 : .06)) })
+    // the big one: its pouch comes along with you, and swings out when you have gone
+    { const g = world.great, mine = me.mode === 'sling' && me.sling.big; if (mine) { const q = (S.gq ??= new THREE.Vector3()).set(-(me.p.x - me.big.x), me.p.y - me.big.y + .16, -(me.p.z - me.big.z)); q.x -= Math.sin(S.yaw) * .1; q.z -= Math.cos(S.yaw) * .1; g.pull(q, S.yaw); S.gy4 = S.yaw } else if (S.gq) { const t = S.clock - (S.twang ?? S.clock - 9), k = Math.exp(-3.2 * t) * Math.cos(t * 17); if (t > 2) { S.gq = null; g.pull(g.rest) } else g.pull(V.copy(S.gq).sub(g.rest).multiplyScalar(k).add(g.rest), Math.cos(S.gy4) < 0 ? Math.PI : 0) } }
     let n = 0; ring.visible = false
     if (me.mode === 'sling' && me.pull > .12) { const key = [me.yaw.toFixed(3), me.pitch.toFixed(3), me.pull.toFixed(3), me.sling.id].join(); if (key !== pathKey) { pathKey = key; path = me.aim() }
       // dots by the length of the way, not by time, and larger the further off they are
@@ -97,8 +99,8 @@ export default async function coveplay({ renderer, px, hud, still, go }) {
     dots.count = n
     let best = null, bd = 12; if (!S.slung && S.over && me.mode === 'walk') for (const s of me.slings) { const d = Math.hypot(s.x - me.p.x, s.z - me.p.z); if (d < bd) best = s, bd = d } flutter(best, S.clock) }
 
-  const nearSling = () => me.mode !== 'walk' ? null : me.slings.find(s => Math.hypot(s.x - me.p.x, s.z - me.p.z) < 1.25 && Math.abs(s.y - me.p.y) < .6)
-  const exit = () => me.mode !== 'walk' ? null : Math.hypot(me.p.x - P.GATE.x, me.p.z - P.GATE.z) < 2.3 ? ['slide', 'Click: through the snow gap'] : Math.hypot(me.p.x - P.BIG.x, me.p.z - P.BIG.z) < 1.8 ? S.bells >= 3 ? ['crag', 'Click: the big sling, to the mountain'] : ['', `The big sling. Ring all three bells first (${S.bells} of 3).`] : null
+  const nearSling = () => { if (me.mode !== 'walk') return null; let best = null, bd = 9; for (const s of [me.big, ...me.slings]) { const d = Math.hypot(s.x - me.p.x, s.z - me.p.z); if (d < (s.big ? 1.8 : 1.25) && d < bd && Math.abs(s.y - me.p.y) < .6) best = s, bd = d } return best }
+  const exit = () => me.mode !== 'walk' ? null : Math.hypot(me.p.x - P.GATE.x, me.p.z - P.GATE.z) < 2.3 ? ['slide', 'Click: through the snow gap'] : null
   // what the eye focuses on (a quarter of a second to change), how it takes to dark and light, and tears at speed
   const look4 = real => { cam.getWorldDirection(W); let far_ = 25; for (let d = .12; d < 25; d *= 1.18) { const x = cam.position.x + W.x * d, y = cam.position.y + W.y * d, z = cam.position.z + W.z * d; if (y < Math.max(P.SEA, P.height(x, z))) { far_ = d; break } }
     const b = talk.now && birds.near(me.p); if (b) far_ = Math.min(far_, Math.hypot(b.p.x - cam.position.x, b.p.z - cam.position.z)); if (rooms.inside !== null) far_ = Math.min(far_, .9)
@@ -111,6 +113,7 @@ export default async function coveplay({ renderer, px, hud, still, go }) {
     if (film && !film.done) { rooms.step(real, me, { door: film.door, inside: film.door < .98 || W.set(film.cam.p.x - P.MINE.x, 0, film.cam.p.z - P.MINE.z).length() < P.MINE.r + .1 }); if (film.door > 0 && !S.opened) { S.opened = true; play('creak'); music('cove_music', .36) } if (film.cam) { eye.set(film.cam.p.x, film.cam.p.y, film.cam.p.z); V.set(film.cam.look.x, film.cam.look.y, film.cam.look.z).sub(eye); S.yaw = Math.atan2(-V.x, -V.z); S.pitch = Math.atan2(V.y, Math.hypot(V.x, V.z)) } if ((film.knock || 0) > (S.knock || 0)) { S.knock = film.knock; play('knock') } lids = film.lids; bars = film.bars }
     else { if (film || (S.awake && !S.over)) { S.over = true; S.hint = 14; S.fov = 64; const d = story.state?.sling?.p; if (d && (!still || q.has('story'))) me.slings.push({ x: d.x, y: P.height(d.x, d.z), z: d.z, a: P.MINE.a, face: facing(d), id: 99, called: true, at: -9 }) }
       keys.pull = S.hold ? 1 : 0; if (me.mode === 'sling' && !S.hold) me.want = 0; me.others = birds.birds
+      if (me.mode === 'sling' && me.sling.big) { const d = Math.atan2(Math.sin(S.yaw - me.big.base), Math.cos(S.yaw - me.big.base)); S.yaw = me.big.base + cl(d, -WIDE, WIDE) } if (S.away && S.clock > S.away) { S.away = 0; leaveTo('crag') }
       if (S.over) me.step(dt, keys, { yaw: S.yaw, pitch: S.pitch }); rooms.step(dt, me, null); while (rooms.events.length) play('creak', rooms.events.shift().type === 'shut' ? .5 : .9); while (me.events.length) heed(me.events.shift()); sim.step(dt); while (sim.events.length) { const e = sim.events.shift(), r = e.type === 'twig' ? RATTLE[e.what] : null; if (r) play(r[0], r[1] * cl((Array.isArray(e.v) ? Math.hypot(...e.v) + 2 : e.v ?? Math.sqrt((e.f || 900) / 900) * 2) / 6, .2, 1)); if (on[e.type]) heed(e) } sim.mend(cam.position, cam.getWorldDirection(W))
       const v = Math.hypot(me.v.x, me.v.z), all = Math.hypot(v, me.v.y), air = me.mode === 'air' || me.mode === 'tumble'
       if (me.mode === 'slide' && me.ride === 'belly' && me.grounded) touch.trough({ x: me.p.x, y: me.p.y, z: me.p.z, yaw: me.heading, speed: v, dt }); glide(me.mode === 'slide' ? cl(all / 6, 0, 1) : 0); flow(me.mode === 'flume' ? cl(all / 5, .3, 1) : 0)
@@ -129,7 +132,7 @@ export default async function coveplay({ renderer, px, hud, still, go }) {
     look4(real)
     birds.step(dt, me); talk.step(real); { const b = S.turn > 0 && talk.bird(); S.turn = b ? S.turn - real : 0; if (b) { const d = facing(b.p) - S.yaw; S.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * near(7, real) } } body.step(dt, me, S, touch); world.step(dt, cam.position, S.clock); touch.step(dt, me, cam); planks(); houses(); slings(); F.step(dt, cam)
     document.body.classList.toggle('scene', !S.over); subtitle(talk.now); S.hint = Math.max(0, S.hint - real); const b = S.over && !talk.now ? birds.near(me.p) : null; S.talkTo = me.mode === 'walk' ? b : null; S.exit = exit(); S.sling = nearSling(); teach(real)
-    tell(!S.over || talk.now?.options || S.teach && !S.exit ? '' : S.clock < (S.no || 0) ? 'No room for a sling here, waddle on a little' : me.mode === 'sling' ? (me.pull > .1 ? 'Let go to fly' : 'Hold to pull, aim with the mouse. S to climb out.') : S.exit ? S.exit[1] : S.sling ? 'Click to climb into the sling' + (S.talkTo ? `, E to talk to ${S.talkTo.name || 'them'}` : '') : S.talkTo ? `E to talk to ${S.talkTo.name || 'them'}` : S.hint > 0 ? 'W A S D to waddle, Space to hop, Q to call for a sling anywhere' : '')
+    tell(!S.over || talk.now?.options || S.teach && !S.exit ? '' : S.clock < (S.no || 0) ? 'No room for a sling here, waddle on a little' : me.mode === 'sling' ? (me.pull > .1 ? me.sling.big && S.bells >= 3 ? 'Let go: off to the mountain' : 'Let go to fly' : 'Hold to pull, aim with the mouse. S to climb out.') : S.exit ? S.exit[1] : S.sling?.big ? S.bells >= 3 ? 'Click to climb into the big sling. It reaches the mountain now' : `Click to climb into the big sling. With three bells it reaches the mountain (${S.bells} of 3)` : S.sling ? 'Click to climb into the sling' + (S.talkTo ? `, E to talk to ${S.talkTo.name || 'them'}` : '') : S.talkTo ? `E to talk to ${S.talkTo.name || 'them'}` : S.hint > 0 ? 'W A S D to waddle, Space to hop, Q to call for a sling anywhere' : '')
     hud.aim(me.mode === 'sling' && me.pull < .1, 0, 0)
     const f = document.querySelectorAll('#film .lid'), o = cl(S.lids, 0, 1); f[0].style.transform = `translateY(${-o * 118}%)`; f[1].style.transform = `translateY(${o * 118}%)`; const br = document.querySelectorAll('#film .bar'); br[0].style.transform = `translateY(${(S.bars - 1) * 100}%)`; br[1].style.transform = `translateY(${(1 - S.bars) * 100}%)` }
   // (the other parts of the game share this lens: the eye is taken out again after each picture)
@@ -140,13 +143,14 @@ export default async function coveplay({ renderer, px, hud, still, go }) {
   const leaveTo = to => { if (locked()) document.exitPointerLock(); go(to).catch(e => { console.error(e); api.enter() }) }
   const act = k => { if (!S.over) return; if (k === 'e' && S.talkTo) { talk.open(S.talkTo); S.turn = 1.8 } else if (k === 'q') S.wish = S.clock + 2.5; else if ('123'.includes(k) && talk.now?.options) talk.choose(+k - 1) }
   const api = { rooms, touch, S, cam, scene, far, me, sim, world, birds, talk, story, body, step, draw, on: heed, keys,
-    tap() { if (!S.began && !S.over) { begin(); return true } if (!S.over) return true; if (S.exit?.[0]) { leaveTo(S.exit[0]); return true } if (S.sling && me.mode === 'walk') { S.yaw = S.sling.a + Math.PI; me.hop(S.sling); S.pitch = .15; if (!locked() && !still) canvas.requestPointerLock?.()?.catch?.(() => {}); return true } return false },
+    tap() { if (!S.began && !S.over) { begin(); return true } if (!S.over) return true; if (S.exit?.[0]) { leaveTo(S.exit[0]); return true } if (S.sling && me.mode === 'walk') { S.yaw = S.sling.big ? me.big.base = S.bells < 3 && me.p.z < me.big.z ? Math.PI : 0 : S.sling.a + Math.PI; me.hop(S.sling); S.pitch = .15; if (!locked() && !still) canvas.requestPointerLock?.()?.catch?.(() => {}); return true } return false },
     press() { if (me.mode === 'sling') { S.hold = true; play('stretch', .8) } else { S.drag = true; if (me.mode === 'air') keys.dive = 1 } if (!locked() && !still) canvas.requestPointerLock?.()?.catch?.(() => {}) },
     release() { S.drag = false; keys.dive = 0; if (S.hold) { S.hold = false; stop('stretch'); if (me.mode === 'sling' && me.pull > .12) { const real = me.pull; me.loose(); S.last = real } } },
     move(x, y) { if ((S.drag || S.hold) && !locked() && S.over) turnBy((x - S.mx) * 1.5, -(y - S.my) * -.9); S.mx = x; S.my = y },
     key(k, down) { if (!S.over && S.began && (k === 'escape' || k === 'enter')) { story.skip(); return } if (MAP[k]) keys[MAP[k]] = down ? 1 : 0; if (down) { if (k === 's' && me.mode === 'sling') me.leave(); act(k) } }, keyup(k) { if (MAP[k]) keys[MAP[k]] = 0 },
     enter() { for (const k in keys) keys[k] = 0; S.hold = S.drag = false; S.told = null; hud.show('village', []); hud.bells(S.bells); ambience('sea'); lines(Object.keys(LINES)); document.addEventListener('mousemove', onMouse) },
-    leave() { document.removeEventListener('mousemove', onMouse); if (locked()) document.exitPointerLock(); document.body.classList.remove('scene'); music(null); glide(0); flow(0); tempo(1); ambience('peaks'); tell('') } }
+    leave() { if (me.mode === 'air' && S.clock - (S.twang ?? -9) < 4) { Object.assign(me.p, { x: P.BIG.x + 1.3, z: P.BIG.z + .6 }); me.p.y = P.height(me.p.x, me.p.z); me.v.x = me.v.y = me.v.z = 0; me.mode = 'walk'; me.launched = false; me.grounded = true }   // back from the mountain he stands beside the sling
+      document.removeEventListener('mousemove', onMouse); if (locked()) document.exitPointerLock(); document.body.classList.remove('scene'); music(null); glide(0); flow(0); tempo(1); ambience('peaks'); tell('') } }
   addEventListener('blur', () => { for (const k in keys) keys[k] = 0 }); if (still || q.has('awake')) { if (!q.has('story')) story.skip(); S.began = true }   // ?still&story: the waking-up scene in single pictures
   return api
 }

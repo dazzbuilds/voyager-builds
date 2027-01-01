@@ -1,8 +1,10 @@
 // Tuft on foot, in the water, in the sling, in the air and on the slides. Pure state: no scene, no DOM, so it runs in node.
 // p is where Tuft's feet are (also in the air). yaw 0 looks towards -z, pitch + is up; `look` sets both outright.
-import { height, slope, trod, HOMES, MINE, START, SPOTS, SOLIDS, ARMS, CHUTES, FLUME, through, SEA, pushOut, rng, cl } from './coveplan.js'
+import { height, slope, trod, HOMES, MINE, START, SPOTS, SOLIDS, ARMS, BIG, CHUTES, FLUME, through, SEA, pushOut, rng, cl } from './coveplan.js'
 export const DT = 1 / 120, EYE = .37, R = .13, BODY = .17, MID = .2
 export const POUCH = { up: .45, back: .6, low: .05 }          // where Tuft's feet are in the sling: up from the ground, how far back at a full pull, never lower than
+// the big sling in the square: you hang between its two arms, above the post, and it throws further. It stands fast, so you aim out of its open side (as far as WIDE to each side)
+export const GREAT = { up: 2.35, back: 1.5, low: .3, more: 1.15 }, WIDE = .8; const seat = s => s.big ? GREAT : POUCH
 const G = 9.81, GF = 4.5, PI = Math.PI, ease = k => 1 - Math.exp(-k * DT)
 // the pushing of pushOut, but not its fence: out at sea and on the far rocks Tuft goes a little further than the others walk
 const push = (p, r, y) => { const x = p.x, z = p.z, moved = Math.abs(x) > 18.9 || z < -21.9 || z > 17.4 ? 0 : pushOut(p, r, y); p.x = cl(p.x, -45, 45); p.z = cl(p.z, -74, 31); return moved }
@@ -10,8 +12,8 @@ const push = (p, r, y) => { const x = p.x, z = p.z, moved = Math.abs(x) > 18.9 |
 // (the plan's rail runs a hand's breadth before your door and would pen Tuft in: the posts just there do not count until the plan leaves a gap)
 for (const s of SOLIDS) if (s.r < .1 && Math.hypot(s.x - MINE.x, s.z - MINE.z) < MINE.r + .6) s.y1 = -1e9
 export const BEGIN = (() => { let { x, z } = START; for (let i = 0; i < 40 && (pushOut({ x, z }, R + .01, height(x, z)) > 0 || [[0, 0], [.15, 0], [-.15, 0], [0, .15], [0, -.15]].some(([a, b]) => slope(x + a, z + b) > .7)); i++) { x -= Math.sin(MINE.a) * .05; z -= Math.cos(MINE.a) * .05 } return { x, z, yaw: START.yaw } })()
-// spots of the plan no sling is put on: 1 is shut in between the rail and the houses, 13 lies under water (take out once the plan is mended)
-export const NOWAY = []
+// spots of the plan no sling is put on: 12 stands right beside the big sling and would take its click
+export const NOWAY = [12]
 export const speedOf = pull => 15.6 * (.3 + .7 * pull)
 const fw = (yaw, o) => { o.x = -Math.sin(yaw); o.z = -Math.cos(yaw); return o }
 const TOPS = SOLIDS.map((s, i) => [s, i]).filter(([s, i]) => i >= HOMES.length && s.r >= .1 && s.y1 < 50).map(a => a[0]).concat(ARMS)
@@ -53,18 +55,21 @@ export function player(sim, { seed = sim?.seed ?? 1 } = {}) {
   const splash = sp => ev('splash', { speed: sp })
 
   // ---------------- the sling
-  const elev = () => cl(me.pitch + .32, -.15, 1.25)
-  const pouch = (s, pull, o) => { const e = elev(), ce = Math.cos(e), b = POUCH.back * pull; fw(me.yaw, F); o.x = s.x - F.x * ce * b; o.z = s.z - F.z * ce * b; o.y = Math.max(s.y + POUCH.low, s.y + POUCH.up - Math.sin(e) * b); return o }
-  const shot = (s, o) => { const e = elev(), sp = speedOf(me.pull); fw(me.yaw, F); o.x = F.x * Math.cos(e) * sp; o.y = Math.sin(e) * sp; o.z = F.z * Math.cos(e) * sp; return o }
-  me.hop = s => { if (me.mode === 'sling') { me.leave(); return true } if (me.mode !== 'walk' || !s || !me.slings.includes(s) || Math.hypot(p.x - s.x, p.z - s.z) > 1.4 || Math.abs(p.y - s.y) > .8) return false
+  const elev = () => cl(me.pitch + .32, -.15, me.sling?.big ? 1.05 : 1.25)      // (steeper, the big one would throw you against its own post)
+  const pouch = (s, pull, o) => { const e = elev(), ce = Math.cos(e), k = seat(s), b = k.back * pull; fw(me.yaw, F); o.x = s.x - F.x * ce * b; o.z = s.z - F.z * ce * b; o.y = Math.max(s.y + k.low, s.y + k.up - Math.sin(e) * b); return o }
+  const shot = (s, o) => { const e = elev(), sp = speedOf(me.pull) * (seat(s).more || 1); fw(me.yaw, F); o.x = F.x * Math.cos(e) * sp; o.y = Math.sin(e) * sp; o.z = F.z * Math.cos(e) * sp; return o }
+  me.big = { x: BIG.x, z: BIG.z, y: height(BIG.x, BIG.z), a: BIG.a, id: 'big', big: true, base: 0 }
+  me.hop = s => { if (me.mode === 'sling') { me.leave(); return true } if (me.mode !== 'walk' || !s || s !== me.big && !me.slings.includes(s) || Math.hypot(p.x - s.x, p.z - s.z) > (s.big ? 2 : 1.4) || Math.abs(p.y - s.y) > .8) return false
     me.sling = s; me.pull = 0; me.want = 0; pv = 0; hopT = 0; hopFrom = { x: p.x, y: p.y, z: p.z }; v.x = v.y = v.z = 0; go('sling'); return true }
-  me.leave = () => { if (me.mode !== 'sling') return; const s = me.sling; fw(me.yaw, F); p.x = s.x + F.x * .5; p.z = s.z + F.z * .5; push(p, R, s.y); p.y = floor(p.x, p.z, s.y); me.sling = null; me.pull = me.want = 0; go('walk') }
+  me.leave = () => { if (me.mode !== 'sling') return; const s = me.sling; fw(me.yaw, F)
+    if (s.big) { me.pull = 0; pouch(s, 0, p); v.x = F.x * 2.4; v.y = .4; v.z = F.z * 2.4; me.sling = null; me.want = 0; hopT = 1; age = 0; peak = p.y; nearSet.clear(); go('air'); return }   // a little jump down
+    p.x = s.x + F.x * .5; p.z = s.z + F.z * .5; push(p, R, s.y); p.y = floor(p.x, p.z, s.y); me.sling = null; me.pull = me.want = 0; go('walk') }
   // the path the bird would take: the same steps as the flight, up to the first thing it meets
   me.aim = () => { pts.length = 0; const s = me.sling; if (me.mode !== 'sling' || !s) return pts
     pouch(s, me.pull, ap); shot(s, av); const put = () => { const q = pool[pts.length] ??= { x: 0, y: 0, z: 0 }; q.x = ap.x; q.y = ap.y; q.z = ap.z; pts.push(q) }; put()
     for (let i = 1, a = 0; i < 1500; i++) { const y = ap.y; fly(ap, av, null, GF); a += DT; const h = meet(ap, av, a, y) || (a > .12 && sim && (c.x = ap.x, c.y = ap.y + MID, c.z = ap.z, sim.touch(c, BODY))); if (h) { put(); break } if (i % 3 === 0) put() }
     return pts }
-  me.loose = () => { if (me.mode !== 'sling' || me.pull < .12) return false; const s = me.sling; pouch(s, me.pull, p); shot(s, v); const sp = speedOf(me.pull); me.sling = null; me.want = 0; hopT = 1; age = 0; peak = p.y; nearSet.clear(); go('air'); me.launched = true; ev('launch', { speed: sp, pull: me.pull }); me.pull = 0; return true }
+  me.loose = () => { if (me.mode !== 'sling' || me.pull < .12) return false; const s = me.sling; pouch(s, me.pull, p); shot(s, v); const sp = Math.hypot(v.x, v.y, v.z); me.sling = null; me.want = 0; hopT = 1; age = 0; peak = p.y; nearSet.clear(); go('air'); me.launched = true; ev('launch', { speed: sp, pull: me.pull, big: !!s.big }); me.pull = 0; return true }
   // a sling is dropped just in front of you, where the ground is level enough
   me.call = () => { if (me.mode !== 'walk' || !me.grounded) return null
     // first right in front of you on level ground, then wider and wider round you, and at last on any ground a sling can stand on
@@ -226,7 +231,7 @@ export function player(sim, { seed = sim?.seed ?? 1 } = {}) {
     else if (m === 'flume') riding()
     else if (m === 'sling') { const s = me.sling; if (keys.pull || keys.back) me.want = Math.min(1, me.want + DT / .9); if (keys.fwd) me.want = Math.max(0, me.want - DT / .5)
       pv += ((me.want - me.pull) * 110 - pv * 13) * DT; me.pull = cl(me.pull + pv * DT, 0, 1); pouch(s, me.pull, p)
-      if (hopT < 1) { hopT = Math.min(1, hopT + DT / .35); const k = hopT * hopT * (3 - 2 * hopT); p.x = hopFrom.x + (p.x - hopFrom.x) * k; p.z = hopFrom.z + (p.z - hopFrom.z) * k; p.y = hopFrom.y + (p.y - hopFrom.y) * k + Math.sin(PI * hopT) * .25 }
+      if (hopT < 1) { hopT = Math.min(1, hopT + DT / (s.big ? .7 : .35)); const k = hopT * hopT * (3 - 2 * hopT); p.x = hopFrom.x + (p.x - hopFrom.x) * k; p.z = hopFrom.z + (p.z - hopFrom.z) * k; p.y = hopFrom.y + (p.y - hopFrom.y) * k + Math.sin(PI * hopT) * .25 }
       me.heading = me.yaw; if (keys.jump && !jumpWas && me.pull < .05 && hopT === 1) me.leave() }
     gait()
     if (m === 'walk' || m === 'swim') wriggle(keys); else { stuck = 0; last.x = 1e9 }

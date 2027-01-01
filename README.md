@@ -5,7 +5,7 @@ Games made with [Voyager](https://x.com/startvoyager), one folder each.
 | Project | What it is | Play |
 |---|---|---|
 | [GOR: the raid](gor-the-raid) | Winter action game in the browser, third person: an orc, a burning village, a frost troll and an ice serpent you end up riding | [Play in the browser](https://8080-agrnbyca2fp2i7gfiz72aa7hy4.instabox.tech) (computer with mouse and keyboard, 326 MB) |
-| [Strawfall](strawfall) | First-person slingshot game: you are a small penguin, the only bird in the village who can't fly, and there are three bells to ring | [Play in the browser](https://dazzbuilds.github.io/voyager-builds/strawfall/) (computer with mouse and keyboard, 59 MB) |
+| [Strawfall](strawfall) | First-person slingshot game: you are a small penguin, the only bird in the village who can't fly, and there are three bells to ring | [Play in the browser](https://dazzbuilds.github.io/voyager-builds/strawfall/) (computer with mouse and keyboard, opens after 17 MB) |
 
 [![Gor throws the storm of burning arrows back](gor-the-raid/docs/fire-storm.webp)](gor-the-raid)
 

@@ -46,6 +46,10 @@ Node 22 or newer, and the GitHub CLI signed in for the data.
     npm run build     # finished game in dist/
     npm run play      # serves dist/ and opens it
 
+## Open source
+
+The code is under the [MIT licence](../LICENSE). The birds, houses, voices, sounds and music are not: see [WHAT-IS-COVERED.md](../WHAT-IS-COVERED.md).
+
 ## Where things are
 
 | Files in `src/` | What |

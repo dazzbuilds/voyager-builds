@@ -9,8 +9,13 @@ Games made with [Voyager](https://x.com/startvoyager), one folder each.
 
 [![Gor throws the storm of burning arrows back](gor-the-raid/docs/fire-storm.webp)](gor-the-raid)
 
+## Open source
+
+The code is under the [MIT licence](LICENSE): use it, change it, build your own game with it. Characters, models, pictures, voices and music are not included, and work by others keeps its own licence. The exact list: [WHAT-IS-COVERED.md](WHAT-IS-COVERED.md).
+
 ## Adding a game
 
 1. A folder of its own with a `README.md` (what it is, how to play, how to run, what came from Voyager), a `CREDITS.md` and two to four pictures in `docs/`.
 2. Code goes into the repository. Heavy data (models, textures, sound) goes as a zip to a release named `<folder>-v1`, and `scripts/data.sh` in the folder fetches it. Only files that may be passed on: what may be used in a game but not handed out (Mixamo motions, for example) stays out. That keeps a clone small however many games there are.
 3. One line in the table above.
+4. Code or data by others that ends up in the repository gets a line in [WHAT-IS-COVERED.md](WHAT-IS-COVERED.md).

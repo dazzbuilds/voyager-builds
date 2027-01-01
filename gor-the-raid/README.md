@@ -36,7 +36,7 @@ The three orc models were generated in Voyager from reference pictures. Further 
 
 ## The code
 
-The code is here to read. The game's models, textures, motion and sound are **not** in this repository: some of them may be used inside a game but not passed on as files. Without them the code builds, but the game has nothing to show, so to play it, use the link above.
+The code is open source under the [MIT licence](../LICENSE); what that covers and what not is in [WHAT-IS-COVERED.md](../WHAT-IS-COVERED.md). The game's models, textures, motion and sound are **not** in this repository: some of them may be used inside a game but not passed on as files. Without them the code builds, but the game has nothing to show, so to play it, use the link above.
 
 With the data archive at hand (Node 22 or newer):
 

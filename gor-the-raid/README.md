@@ -1,9 +1,10 @@
 # GOR: the raid
 
-A winter action game in the browser. At night an ember flies out of a dying fire, and Gor follows it over the black ice to the First Wolf. He wakes to a burning village: fists in the longhouse, sneaking at the stores, axe fights, war wolves, a frost troll, and a seventy-metre ice serpent that is first fought and then ridden. About 8 to 12 minutes, 13 parts.
+A winter action game in the browser. At night an ember flies out of a dying fire, and Gor follows it over the black ice to the First Wolf and the dead of his clan; then an ice serpent breaks up through the lake under the northern lights. He wakes to a burning village: fists in the longhouse, sneaking at the stores, axe fights, war wolves, a frost troll, and a seventy-metre ice serpent that is first fought and then ridden. About 8 to 12 minutes, 13 parts.
 
 **[Play it](https://8080-agrnbyca2fp2i7gfiz72aa7hy4.instabox.tech)**: a computer with mouse, keyboard and a graphics card, in Chrome. On a first visit the title stands after about 30 MB; everything else comes behind it, while you read the keys or play. The page may need a few seconds to wake up.
 
+![The ice serpent breaks out among the dead](docs/serpent-of-the-dead.webp)
 ![The storm of burning arrows](docs/fire-storm.webp)
 ![Riding the serpent](docs/ride.webp)
 

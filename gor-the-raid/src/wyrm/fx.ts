@@ -37,9 +37,17 @@ void place(out vec3 P, out vec3 N){ float t = uTime - iA.w, q = t / iK.y, k = iK
     for (let i = 0; i < N; i++) { const j = (i + 1) % N; idx.push(top, j, i, bot, 2 * N + i, 2 * N + j); for (const r of [0, 1]) idx.push(r * N + i, r * N + j, (r + 1) * N + i, (r + 1) * N + i, r * N + j, (r + 1) * N + j) }
     sg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sg.setIndex(idx) }
   sg.boundingSphere = new THREE.Sphere(new THREE.Vector3, 1e6); const iP = buf(sg, 'iP', SLABS), iQ = buf(sg, 'iQ', SLABS), iS = buf(sg, 'iS', SLABS); sg.instanceCount = 0
-  const slab = surface({ name: 'wyrm ice slabs', side: THREE.DoubleSide, vertex: `in vec3 position; in vec4 iP, iQ, iS; out vec3 vO; out vec2 vL; vec3 rot(vec4 q, vec3 v){ return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+  const slab = surface({ name: 'wyrm ice slabs', side: THREE.DoubleSide, vertex: `in vec3 position; in vec4 iP, iQ, iS; out vec3 vO; out vec2 vL;
+#ifndef CAST
+uniform vec4 uChest;
+#endif
+vec3 rot(vec4 q, vec3 v){ return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 float d_(float a){ return fract(sin(a * 91.73 + iS.w * 37.11) * 4375.85); }
-void place(out vec3 P, out vec3 N){ float i = position.x, ring = position.y; vec3 q = vec3(0.); vL = vec2(ring, position.z);
+void place(out vec3 P, out vec3 N){
+#ifndef CAST
+  vec3 see_ = uChest.xyz - uEye, by_ = iP.xyz - uEye; float far_ = max(length(see_), .01), on_ = dot(by_, see_) / far_; if (distance(iP.xyz, uEye) < 1.0 + iS.x * 1.1 && iP.y > uEye.y - .9 || uChest.w > 0. && on_ > 0. && on_ < far_ + .3 && length(by_ - see_ / far_ * on_) < .55 + iS.x * .6) { /* right before the eye it would be a black wall */ gone = true; P = iP.xyz; N = vec3(0., 1., 0.); return; }
+#endif
+  float i = position.x, ring = position.y; vec3 q = vec3(0.); vL = vec2(ring, position.z);
   if (position.z > .5) { float a = (i + .8 * (d_(i) - .5)) / 9. * 6.2832, r = .5 * (.55 + .75 * d_(i + 20.)); vec2 c = vec2(cos(a), sin(a)); float k = ring < .5 ? .80 + .16 * d_(i + 40.) : 1.; q.xz = c * r * k;
     // one side has broken off at a slant
     float la = d_(61.) * 6.2832, lean = max(0., dot(c, vec2(cos(la), sin(la)))); if (ring > 1.5) q.xz *= 1. - .55 * lean + .2 * (d_(i + 70.) - .5);

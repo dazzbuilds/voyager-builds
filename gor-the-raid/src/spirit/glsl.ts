@@ -10,7 +10,7 @@ export const UNIFORMS: Record<string, THREE.IUniform> = {
   /** the eye: x, z, turn, half length */ uDeepEye: { value: new THREE.Vector4(0, 0, 0, 1) },
   /** the third person: nothing green stands between the eye and him. A place a little behind him, half the width of the free way in metres */ uSight: { value: new THREE.Vector4(0, 0, 0, 0) },
   /** his breast; w = 1 while the camera of the third person looks at him: wood between them dissolves (core/kit.ts thin) */ uChest: { value: new THREE.Vector4(0, 0, 0, 0) },
-  /** light that beings of light throw on the rest: place, strength */ uSpirit: { value: [0, 1].map(() => new THREE.Vector4(0, -99, 0, 0)) },
+  /** light that beings of light throw on the rest: place, strength */ uSpirit: { value: [0, 1, 2].map(() => new THREE.Vector4(0, -99, 0, 0)) },
   /** where the wind keeps the ice of the lake bare: x, z, radius, how much */ uBare: { value: new THREE.Vector4(-20, 97, 30, 1) },
   /** the runes of the axe: how many are awake (0..5), brightness, breath of the light, 0 */ uRune: { value: new THREE.Vector4(0, 1, 0, 0) },
   /** the Stillness: 0..1, radius of the ring that runs out from him, x, z */ uStill: { value: new THREE.Vector4(0, 0, 0, 0) } }

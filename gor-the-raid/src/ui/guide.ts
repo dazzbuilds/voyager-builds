@@ -2,7 +2,7 @@
 type Row = [keys: string[], name: string, text: string]
 interface Page { /** many short rows: name and words on one line */ tight?: boolean; id: string; name: string; picture?: string; lead: string; rows: Row[]; tip?: string }
 export const PARTS: [id: string, name: string, what: string][] = [
-  ['ember', 'The ember', 'Night. Follow what flies out of the dying fire'], ['lake', 'The lake', 'Over the black ice, softly'], ['wolf', 'The First Wolf', 'The axe learns to come home. Throw, call, hold your breath'],
+  ['ember', 'The ember', 'Night. Follow what flies out of the dying fire'], ['lake', 'The lake', 'Over the black ice, softly'], ['wolf', 'The First Wolf', 'The axe learns to come home. Then something breaks out of the ice'],
   ['wake', 'The longhouse', 'A raider and your bare hands'], ['yard', 'The yard', 'The axe, burning roofs, the first of them'], ['stores', 'The stores', 'Three who have not heard you'],
   ['volley', 'The burning sky', 'Stop the arrows, throw the fire back'], ['ward', 'The new wall', 'Side by side with the clan, and the wolves'], ['troll', 'The troll', 'Its legs first'],
   ['ice', 'Under the ice', 'Something very long is down there'], ['ride', 'The ride', 'On its back, through their ranks'], ['duel', 'The warlord', 'One of you'], ['end', 'The fire', 'The clan, and the dead']]
@@ -28,7 +28,7 @@ export const PAGES: Page[] = [
     [['Left mouse'], 'Punch', 'Click on for left, right and hook.'],
     [['V'], 'Headbutt', 'Grabs the man in front of you by the collar. Works with the axe in hand too. Not for wolves and not for the troll.'],
     [['F'], 'Kick', 'Throws him back a step.'],
-    [['F'], 'By the throat', 'When he is nearly finished and your hands are empty. The sign shows F.']] },
+    [['F'], 'By the throat', 'When he is nearly finished, with the axe or without. The sign shows F.']] },
   { id: 'alive', name: 'Staying alive', picture: 'alive', lead: 'Three ways out of a blow. The later you take them, the more they give.', rows: [
     [['Q', 'hold'], 'Block', 'Stops what comes from the front. Not the fists of the troll, and not the serpent.'],
     [['Q', 'late'], 'Parry', 'Press it just before the blow lands. Time slows, he stands open, your rage grows.'],
@@ -47,7 +47,7 @@ export const PAGES: Page[] = [
     [[], 'Raiders', 'Strike between their blows, or parry. If one hides behind his guard: heavy blow or headbutt.'],
     [[], 'War wolves', 'They circle, then leap. Strike them in the leap, or dodge aside.'],
     [[], 'The troll', 'The legs, until it goes down on its knee. Then the head, quickly. Twice. Dodge when it reaches for you: it throws whoever it catches.'],
-    [[], 'The serpent', 'Step aside when it rears up. When its jaws hit the ice, strike. Then up onto its back.'],
+    [[], 'The serpent', 'It comes twice: in the dream, and by day. Step aside when it rears up. While its teeth are in the ice, strike its head. By day: then up onto its back.'],
     [[], 'The warlord', 'Patience and parries. He will knock the axe out of your hand: go on with your fists. Keep the rage for the end.']] },
   { id: 'ride', name: 'The ride', picture: 'ride', lead: 'On the back of the serpent some keys do other things.', rows: [
     [['E'], 'Leap', 'When it ploughs past and the sign shows.'],

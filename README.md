@@ -1,6 +1,6 @@
 # Voyager builds
 
-Games and scenes made with [Voyager](https://x.com/startvoyager), one folder each.
+Games made with [Voyager](https://x.com/startvoyager), one folder each.
 
 | Project | What it is | Play |
 |---|---|---|
@@ -9,8 +9,8 @@ Games and scenes made with [Voyager](https://x.com/startvoyager), one folder eac
 
 [![Gor throws the storm of burning arrows back](gor-the-raid/docs/fire-storm.webp)](gor-the-raid)
 
-## Adding a project
+## Adding a game
 
 1. A folder of its own with a `README.md` (what it is, how to play, how to run, what came from Voyager), a `CREDITS.md` and two to four pictures in `docs/`.
-2. Code goes into the repository. Heavy data (models, textures, sound) goes as a zip to a release named `<folder>-v1`, and `scripts/data.sh` in the folder fetches it. That keeps a clone small however many projects there are.
+2. Code goes into the repository. Heavy data (models, textures, sound) goes as a zip to a release named `<folder>-v1`, and `scripts/data.sh` in the folder fetches it. That keeps a clone small however many games there are.
 3. One line in the table above.

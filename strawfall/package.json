@@ -1,0 +1,19 @@
+{
+  "name": "strawfall",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "data": "bash scripts/data.sh",
+    "dev": "vite --host 127.0.0.1 --port 5240",
+    "build": "vite build",
+    "play": "vite preview --host 127.0.0.1 --port 5240 --open"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-deterministic-compat": "^0.21.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6"
+  }
+}

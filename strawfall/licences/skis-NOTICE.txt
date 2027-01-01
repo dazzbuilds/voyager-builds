@@ -1,0 +1,5 @@
+Apache-2.0 · From NVIDIA USDCraft-10K
+https://huggingface.co/datasets/nvidia/USDCraft-10K/blob/6fbffb56c443237ddae9f6c7a05b72263fd1469e/README.md#license
+Revision 6fbffb56c443237ddae9f6c7a05b72263fd1469e
+
+Corevault previews are derived from the published assets. They have been converted or rendered for display.

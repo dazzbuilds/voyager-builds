@@ -1,0 +1,36 @@
+# Puts the playable games on GitHub Pages: /voyager-builds/strawfall/. Started by hand (Actions, Run workflow). Needs a public repository.
+name: Play online
+on: workflow_dispatch
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Build Strawfall
+        working-directory: strawfall
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          npm ci
+          npm run data
+          npm run build
+          mkdir -p ../site
+          mv dist ../site/strawfall
+          echo '<!doctype html><meta charset="utf-8"><title>Voyager builds</title><meta http-equiv="refresh" content="0;url=https://github.com/dazzbuilds/voyager-builds">' > ../site/index.html
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: pages
+        uses: actions/deploy-pages@v5

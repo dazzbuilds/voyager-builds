@@ -6,7 +6,7 @@ Strawfall is a first-person slingshot game in the browser. You are Tuft, a small
 
 It is an original game: its own name, birds, village, story, lines, sounds and music.
 
-**[Play it](https://dazzbuilds.github.io/voyager-builds/strawfall/)**: a computer with a mouse and a keyboard, in Chrome. About 60 MB are loaded on the first visit.
+**[Play it](https://dazzbuilds.github.io/voyager-builds/strawfall/)**: a computer with a mouse and a keyboard, in Chrome. The village opens after about 17 MB; the finer pictures and birds, another 35 MB, arrive while you play.
 
 ![Osgood the owl says: Ah. The pedestrian.](docs/owl.webp)
 ![A flight across the village, seen through the bird's eyes](docs/flight.webp)
@@ -41,7 +41,7 @@ Every bird started as one picture and became a 3D model in Voyager. The twig hou
 Node 22 or newer, and the GitHub CLI signed in for the data.
 
     npm install
-    npm run data      # models, textures, sound: 59 MB into public/
+    npm run data      # models, textures, sound: 60 MB into public/
     npm run dev       # http://127.0.0.1:5240
     npm run build     # finished game in dist/
     npm run play      # serves dist/ and opens it
@@ -55,4 +55,5 @@ Node 22 or newer, and the GitHub CLI signed in for the data.
 | `crag*.js`, `sim.js` | the mountain level and its physics |
 | `slide*.js` | the snow slide: track, ride, flying snow |
 | `flock.js`, `birds.js`, `joints.js` | the six birds and how they move |
+| `steps.js`, `steplist.js`, `tex.js` | what loads before the village opens, and what follows while you play |
 | `covelines.js` | every word they say |

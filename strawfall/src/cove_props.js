@@ -5,6 +5,7 @@ import { PI, cl, sm, rng, height, slope, where, at, inward, trod, HOMES, BIG, EG
 import { std, V3, M4, stick, board, rope, hang, tile, wrapNoise, hash, noise, tint } from './cove_kit.js'
 import { set } from './look.js'
 import { one } from './flock.js'
+import { later, isFirst, warm } from './steps.js'
 import { seen } from './cove_ground.js'
 
 // a stone rolled by the water: no edges left. n = how finely it is cut; the colours are what the stone really shows (linear), the material takes the brown out of the rock picture
@@ -13,7 +14,7 @@ const PEBBLE = [[.24, .225, .2], [.33, .28, .2], [.19, .185, .175], [.1, .105, .
 
 const gy = (x, z) => height(x, z)
 export async function props(scene, B, C, U) {
-  const [old, brown, leather, thatch, stoneT, sling, slingL, nestEgg, eggL, chute, chuteL] = await Promise.all([set('weathered_planks'), set('weathered_brown_planks'), set('brown_leather'), set('thatch_roof_angled'), set('rock_face'), one('bigsling'), one('bigsling_l'), one('eggnest'), one('eggnest_l'), one('chute'), one('chute_l')])
+  const [old, brown, leather, thatch, stoneT, slingL, eggL, chuteL] = await Promise.all([set('weathered_planks'), set('weathered_brown_planks'), set('brown_leather'), set('thatch_roof_angled'), set('rock_face'), one('bigsling_l'), one('eggnest_l'), one('chute_l')]), [sling, nestEgg, chute] = [['bigsling', 3.2], ['eggnest', 5.5], ['chute', 5.6]].map(([n, rank]) => later(rank, () => one(n, true)))
   const R = rng(2024), M = {
     drift: std({ ...old, color: new THREE.Color(2.35, 2.1, 1.75), vertexColors: true, roughness: 1 }), plank: std({ ...brown, color: new THREE.Color(2.3, 1.95, 1.55), vertexColors: true, roughness: 1 }),
     rope: std({ color: 0xa88c5e, roughness: 1, vertexColors: true }), iron: std({ color: 0x342c25, metalness: .7, roughness: .6, vertexColors: true }),
@@ -21,7 +22,8 @@ export async function props(scene, B, C, U) {
   const tint2 = (g, r, gr, b) => { const c = g.attributes.color; for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) * r, c.getY(i) * gr, c.getZ(i) * b); return g }
   // a heavy thing near, its light copy far; the shadow is always the light one's
   const lods = [], ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), matte = m => { m.metalness = 0; m.metalnessMap = null; return m }
-  const heavy = (near, far, parent, x, y, z, ry = 0, s = 1) => { matte(near.mat); matte(far.mat); const [a, b] = [near, far].map(q => { const m = new THREE.Mesh(q.geo, q.mat); m.position.set(x, y, z); m.rotation.y = ry; m.scale.setScalar(s); m.receiveShadow = true; parent.add(m); return m }); b.castShadow = true; lods.push({ a, b, own: far.mat, at: new THREE.Vector3(), r: 1.6 * s }); a.visible = false; return a }
+  const waits = [], heavy = (near, far, parent, x, y, z, ry = 0, s = 1) => { matte(far.mat); const hang = q => { const m = new THREE.Mesh(q.geo, q.mat); m.position.set(x, y, z); m.rotation.y = ry; m.scale.setScalar(s); m.receiveShadow = true; parent.add(m); return m }, b = hang(far), lod = { a: null, b, own: far.mat, at: new THREE.Vector3(), r: 1.6 * s }; b.castShadow = true; lods.push(lod)
+    waits.push(near.then(async q => { matte(q.mat); const a = hang(q); a.visible = false; await warm(a); lod.a = a }).catch(e => console.warn('stays light:', e.message))) }
   const put = (g, m, o) => B.put(g, m, o), S = (a, b, r0, r1, m = M.drift, o) => put(stick(a, b, r0, r1, R()), m, o), Bd = (x, y, z, hx, hy, hz, ry = 0, rx = 0, rz = 0, m = M.plank, o) => put(board(hx, hy, hz, R()), m, { ...o, at: M4(x, y, z, ry, rx, rz) })
   const tied = (x, y, z, r, o) => { for (let k = 0; k < 2; k++) put(tint(new THREE.TorusGeometry(r, .009, 3, 8).rotateX(PI / 2 + (R() - .5) * .25).translate(x, y + k * .02 - .012, z), 1), M.rope, { shade: false, reach: 16, ...o }) }
   const add = (geo, mat, x, y, z, ry = 0, s = 1, shade = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; m.scale.setScalar(s); m.castShadow = shade; m.receiveShadow = true; scene.add(m); return m }
@@ -97,7 +99,7 @@ export async function props(scene, B, C, U) {
 
   // ---- the egg nest and the slides
   heavy(nestEgg, eggL, scene, EGGS.x, EGGS.y, EGGS.z)
-  chute.mat.color.set(.82, .68, .52); chuteL.mat.color.set(.82, .68, .52); for (const c of CHUTES) { const k = (c.top - c.low) / 1.38, x = c.x + Math.sin(c.a) * .35, z = c.z + Math.cos(c.a) * .35; heavy(chute, chuteL, scene, x, c.low - .02, z, c.a, k)
+  chute.then(q => q.mat.color.set(.82, .68, .52), () => 0); chuteL.mat.color.set(.82, .68, .52); for (const c of CHUTES) { const k = (c.top - c.low) / 1.38, x = c.x + Math.sin(c.a) * .35, z = c.z + Math.cos(c.a) * .35; heavy(chute, chuteL, scene, x, c.low - .02, z, c.a, k)
     const s = Math.sin(c.a), q = Math.cos(c.a); for (const side of [-.5, .5]) { const px = c.x - s * .55 * k + q * side * k, pz = c.z - q * .55 * k - s * side * k; S([px, gy(px, pz) - .15, pz], [px, c.top + .42, pz], .045, .03); tied(px, c.top + .3, pz, .045) } }
 
   // ---- the long flume: hollowed logs on trestles of driftwood, water running in them
@@ -167,6 +169,7 @@ export async function props(scene, B, C, U) {
     for (let k = 0; k < 30; k++) { const u = R(), x = a[0] + (b[0] - a[0]) * u, z = a[1] + (b[1] - a[1]) * u, l = .05 + .22 * R() ** 2; put(tint(new THREE.ConeGeometry(.012 + l * .04, l, 6).rotateX(PI).translate(x, y - .05 - l / 2, z), 1), ice, { shade: false, reach: 40 }) }
     for (let k = 0; k < 14; k++) { const u = R(), x = a[0] + (b[0] - a[0]) * u, z = a[1] + (b[1] - a[1]) * u; put(tint(new THREE.SphereGeometry(.06 + .05 * R(), 10, 6).scale(1.4, .5, 1.1).translate(x, y + .08, z), 1), sm_) }
     const lamp = new THREE.PointLight(0x8fc4ff, 9, 7, 2); lamp.position.set(...(() => { const [x, z] = P(0, 1.6); return [x, seen(x, z) + 1.5, z] })()); scene.add(lamp) }
-  const step = eye => { for (const q of lods) { q.b.getWorldPosition(q.at); const near = eye.distanceTo(q.at) - q.r < (q.a.visible ? 5.6 : 5); q.a.visible = near; q.b.material = near ? ghost : q.own } }
+  const step = eye => { for (const q of lods) { if (!q.a) continue; q.b.getWorldPosition(q.at); const near = eye.distanceTo(q.at) - q.r < (q.a.visible ? 5.6 : 5); q.a.visible = near; q.b.material = near ? ghost : q.own } }
+  if (!isFirst()) await Promise.all(waits)
   return { great, M, porches, step }
 }

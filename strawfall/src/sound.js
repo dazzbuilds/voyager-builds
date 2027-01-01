@@ -1,7 +1,9 @@
 // Sounds made with Voyager (Eleven Sound Effects v3), cut and evened out by tools/snd.py. In slow motion they get deeper.
+import { later } from './steps.js'
 const BIRDS = ['owl', 'penguin', 'goose', 'jay', 'crow', 'cockatoo'], VOICE = ['grumble', 'whee', 'oof'], NAMES = [...BIRDS.flatMap(b => VOICE.map(v => `${b}_${v}`)), 'stretch', 'snap', 'wind', 'flap', 'crack', 'wood', 'glass', 'bottle', 'straw', 'stone', 'bell', 'meadow', 'roll', 'honk', 'scream', 'peaks', 'slide', 'steps', 'snow', 'sea', 'splash', 'twigs', 'knock', 'creak', 'flume', 'cheer', 'drop']
 import LEN from './covelen.js'
-const raw = Object.fromEntries(NAMES.map(n => [n, fetch(`s/${n}.ogg`).then(r => r.ok && /ogg|audio/.test(r.headers.get('content-type') || '') ? r.arrayBuffer() : null).catch(() => null)])), buf = {}, now = {}, last = {}, loops = {}; export const heard = {}
+const AWAY = ['crack', 'wood', 'glass', 'bottle', 'straw', 'stone', 'meadow', 'roll', 'honk', 'scream', 'peaks', 'slide', 'snow', 'flume', 'cheer', ...['owl', 'penguin', 'goose', 'jay', 'crow', 'cockatoo'].map(b => b + '_oof')]          // not heard in the first minute
+const raw = Object.fromEntries(NAMES.map(n => [n, later(AWAY.includes(n) ? 7 : 2.2, () => fetch(`s/${n}.ogg`).then(r => r.ok && /ogg|audio/.test(r.headers.get('content-type') || '') ? r.arrayBuffer() : null).catch(() => null))])), buf = {}, now = {}, last = {}, loops = {}; export const heard = {}
 let A, out, slow = 1, bed = 'peaks'; const R = Math.random
 // how loud each one is, and how much its pitch may wander
 const MIX = { grumble: [.42, .06], whee: [.40, .05], oof: [.62, .08], stretch: [.34, .04], snap: [.85, .05], wind: [.40, .08], flap: [.6, .06], crack: [.62, .18], wood: [.55, .28], glass: [.50, .14], bottle: [.45, .16], straw: [.42, .15], stone: [.60, .15], bell: [.50, 0], honk: [.85, .04], scream: [.70, .04], steps: [.3, .15], snow: [.55, .15], splash: [.7, .1], twigs: [.7, .16], knock: [.9, .04], creak: [.7, 0], cheer: [.6, .03], drop: [.7, .08] }
@@ -23,7 +25,7 @@ export const play = (n, v = 1, x = 0) => { if (!A) return; const voice = VOICE.i
 export const flow = v => loop('flume', v > .02 ? .5 * Math.min(1, v) : 0)
 // a spoken line: returns how long it lasts. Fetched when first needed, or beforehand with ready(ids)
 const said = {}, fetched = {}, take = id => said[id] ??= (fetched[id] ??= fetch(`s/say/${id}.ogg`).then(r => r.arrayBuffer())).then(b => A.decodeAudioData(b.slice(0)))
-export const lines = ids => { for (const id of ids) fetched[id] ??= fetch(`s/say/${id}.ogg`).then(r => r.arrayBuffer()) }
+export const lines = ids => { for (const id of ids) later(/^o\d/.test(id) ? .5 : 6.5, () => fetched[id] ??= fetch(`s/say/${id}.ogg`).then(r => r.arrayBuffer())) }
 let voice = null, tune = null
 export const line = (id, v = 1, pan = 0) => { if (A) take(id).then(b => { hush(); const s = A.createBufferSource(), g = A.createGain(), p = A.createStereoPanner(); s.buffer = b; g.gain.value = 1.5 * v; p.pan.value = pan; s.connect(g).connect(p).connect(out); s.start(); voice = { s, g }; heard.line = (heard.line || 0) + 1; if (tune) { const n = A.currentTime; tune.g.gain.setTargetAtTime(tune.v * .45, n, .12); tune.g.gain.setTargetAtTime(tune.v, n + b.duration, .5) } }).catch(() => {}); return LEN[id] }
 export const hush = () => { if (voice && A) { voice.g.gain.setTargetAtTime(0, A.currentTime, .03); voice = null } }
@@ -31,7 +33,7 @@ export const music = (n, v = .34) => { if (!A) return; if (tune) { tune.g.gain.s
 // a footfall, of the ground it lands on: four takes each, never the same twice running; `steps` stands in until the files are there
 const GROUNDS = { sand: .42, wet: .45, earth: .4, wood: .42, rock: .38 }, takes = {}, was = {}
 const fetchStep = id => fetch(`s/${id}.ogg`).then(r => r.ok && /ogg|audio/.test(r.headers.get('content-type') || '') ? r.arrayBuffer() : null).catch(() => null)
-const rawSteps = Object.fromEntries(Object.keys(GROUNDS).flatMap(k => [1, 2, 3, 4].map(i => [`step_${k}_${i}`, fetchStep(`step_${k}_${i}`)])))
+const rawSteps = Object.fromEntries(Object.keys(GROUNDS).flatMap(k => [1, 2, 3, 4].map(i => [`step_${k}_${i}`, later(2.3, () => fetchStep(`step_${k}_${i}`))])))
 let decoding = false, stepped = 0
 export const step = (kind, v = 1) => { if (!A || v < .05) return; if (!decoding) { decoding = true; for (const [id, r] of Object.entries(rawSteps)) r.then(b => b && A.decodeAudioData(b)).then(b => { if (b) takes[id] = b }).catch(() => {}) }
   if (A.currentTime - stepped < .03) return; stepped = A.currentTime

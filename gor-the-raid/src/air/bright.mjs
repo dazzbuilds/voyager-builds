@@ -1,0 +1,9 @@
+// scripts/look.sh src/air/bright.mjs <seconds> <from 0..1> "query"    walks along the path like a visitor (1.4 m/s) and prints the mean brightness of the picture (0..255) and the exposure (stops) every second
+import { open, say } from '../../scripts/lib.mjs'
+const [sec = '40', from = '0', q = ''] = process.argv.slice(2), a = await open('manual&' + q); if (!a.broken) { const r = await a.page.evaluate(async ([sec, from]) => {
+  const w = walk, c = w.ctx, L = c.world.walk, g = c.renderer.getContext(), P = new w.THREE.Vector3, air = (await c.ready('air'))?.api, at = s => { let k = 1; for (; k < L.length - 1; k++) { const d = L[k].distanceTo(L[k - 1]); if (s < d) break; s -= d } return P.lerpVectors(L[k - 1], L[k], Math.min(1, s / Math.max(.01, L[k].distanceTo(L[k - 1])))) }
+  let way = L.reduce((a, p, i) => i ? a + p.distanceTo(L[i - 1]) : 0, 0) * from; const out = []; c.visitor.driven = true
+  for (let i = 0; i <= sec * 20; i++) { way += 1.4 / 20; const p = at(way).clone(), n = at(way + 8); c.visitor.position.set(p.x, 0, p.z); c.visitor.turn = Math.atan2(p.x - n.x, p.z - n.z); c.visitor.pitch = -.03; w.step(1 / 20)
+    if (i % 20 === 0) { const W = c.frame.width, H = c.frame.height, d = new Uint8Array(W * H * 4); c.renderer.setRenderTarget(null); g.readPixels(0, 0, W, H, g.RGBA, g.UNSIGNED_BYTE, d); let s = 0, m = 0; for (let j = 0; j < d.length; j += 4 * 37) { s += .2126 * d[j] + .7152 * d[j + 1] + .0722 * d[j + 2]; m++ } await new Promise(r => setTimeout(r, 30)); out.push([Math.round(way), Math.round(s / m), Math.round((air?.exposure ?? 0) * 100) / 100]) } }
+  return out }, [+sec, +from]); console.log('metre:' + r.map(x => x[0]).join(' ')); console.log('mean: ' + r.map(x => x[1]).join(' ')); console.log('stops:' + r.map(x => x[2]).join(' ')) }
+say(a.log); await a.close(); process.exit(0)

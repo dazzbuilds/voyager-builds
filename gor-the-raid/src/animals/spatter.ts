@@ -1,0 +1,29 @@
+import type { Ctx } from '../core/types'
+import type { TouchApi } from '../touch/api'
+import type { AnimalsApi } from './api'
+import type { Animal } from './animal'
+import { takes } from '../dust/takes'
+/* What a running foot throws up. The small things themselves (drops, leaves, lumps of soil) belong to touch/bits.ts; here only: when, where, how many, how fast.
+   Two moments, as in slow pictures of running horses and birds on wet ground (from memory, RELATIVE):
+     the foot comes down in water or in the thin wet film: water is pressed out sideways and flies low and wide, a little forward;
+     the foot leaves: the toes press backwards last, so lumps and wet leaves go up and back from the way of the animal. Soil that sticks to the sole comes off a moment later, higher.
+   How much: by weight on this foot, by what the ground there is (tread() of touch/: stick, wet, sink) and by speed. The numbers per step are a GUESS. A walking animal throws nothing: below a Froude number of .5 (KNOWN: there animals of all sizes change from walking to running) only the few leaves of touch/ move. */
+type Bits = TouchApi['bits'] & { clod?(x: number, y: number, z: number, size: number, vx: number, vy: number, vz: number): void; splash?(x: number, y: number, z: number, strength: number, vx: number, vz: number): void }
+/** farther away bits.ts does not draw them */ const SEEN = 33
+const HOLD = .32
+export function spatter(ctx: Ctx, animals: AnimalsApi) {
+  let bits: Bits | null = null; void ctx.ready('touch').then(s => { bits = (s?.api as TouchApi | undefined)?.bits as Bits ?? null }); const W = ctx.world, rnd = Math.random, last = new Map<string, { stick: number; wet: number; sink: number; ground: string; depth: number }>(), counted = { clods: 0, leaves: 0, splashes: 0 }, held: { a: Animal; leg: number; t: number; leaves: number; crumbs: number; at: number[] }[] = []
+  const near = (p: { x: number; z: number }) => Math.hypot(p.x - ctx.visitor.position.x, p.z - ctx.visitor.position.z) < SEEN
+  ctx.events.on('tread', e => { if (e.who === 'visitor') return; const a = animals.get(e.who); if (!a) return; last.set(e.who + e.foot + e.side, { stick: e.stick, wet: e.wet, sink: e.sink, ground: e.ground, depth: e.depth })
+    const fr = a.pace / 7, b = bits; if (!b?.splash || !near(e.position)) return; const fx = -Math.sin(e.turn), fz = -Math.cos(e.turn), film = e.ground === 'mud' || e.ground === 'swamp' || e.ground === 'path' ? Math.max(0, e.wet - .7) * 1.6 : 0, k = e.depth > .015 ? Math.min(1, (.12 + .5 * fr + Math.min(.3, e.depth)) * Math.pow(e.weight / 8000, .25)) : a.running ? film * .45 : 0
+    if (k > .05) { counted.splashes++; b.splash(e.position.x, e.position.y + Math.max(0, e.depth), e.position.z, k, fx * a.pace, fz * a.pace) } })
+  ctx.events.on('lift', e => { const t = last.get(e.who + e.foot + e.side), b = bits; const a0 = animals.get(e.who); if (!t || !b || !e.run || t.depth > .25 || !near(e.position)) return
+    const fx = -Math.sin(e.turn), fz = -Math.cos(e.turn), big = Math.pow(e.weight / 8000, .33), v = e.speed, rich = t.ground === 'litter' || t.ground === 'moss' ? .8 : t.ground === 'sand' ? .5 : .5 + t.stick, y = W.height(e.position.x, e.position.z) + .03
+    for (let n = (takes.clods ? 0 : 18) * big * rich * Math.min(1.3, v / 5) + (takes.clods ? 0 : rnd()); n >= 1; n--) { const q = (rnd() - .5) * 1.5, out = (.2 + .5 * rnd()) * v * .45, late = rnd() < .3 ? 1.5 : 1, cx = -fx * Math.cos(q) - fz * Math.sin(q), cz = -fz * Math.cos(q) + fx * Math.sin(q), r = e.length * .35 * rnd()
+      b.clod(e.position.x + cx * r, y, e.position.z + cz * r, (.018 + .06 * rnd() * rnd()) * (.7 + .5 * big), cx * out, (1.3 + 2.4 * rnd()) * late * (.6 + .4 * big), cz * out); counted.clods++ }
+    // a foot of .35 square metres stands on some 70 loose leaves; about a third of them leave with the toes, more under a heavy, fast foot (GUESS). No dust: under the leaves the soil is damp (KNOWN for wet forest floors)
+    const lay = Math.max(W.ground(e.position.x, e.position.z).litter, t.ground === 'litter' ? .7 : t.ground === 'sand' ? .35 : 0), leg = a0 ? a0.legs.findIndex(l => l.name === e.foot && l.side === e.side) : -1; if (a0 && leg >= 0) held.push({ a: a0, leg, t: 0, leaves: 26 * lay * big * Math.min(1.4, v / 5), crumbs: (takes.clods ? 0 : 12) * big * rich * Math.min(1.3, v / 5), at: a0.footAt(leg) }); for (let n = 14 * lay * big * Math.min(1.4, v / 5) + rnd(); n >= 1; n--) { const q = rnd() * 6.283, r = e.length * (.2 + .4 * rnd()); counted.leaves++; b.leaf(e.position.x + Math.cos(q) * r, y, e.position.z + Math.sin(q) * r, 1. + 2.8 * rnd() * (.6 + .4 * big), Math.cos(q) * .9 - fx * v * (.04 + .22 * rnd()), Math.sin(q) * .9 - fz * v * (.04 + .22 * rnd())) } })
+  // what the closed toes carry up with them: they lose it on the first third of a second of the swing, so it flies as high as the foot was (as behind running horses; numbers GUESS)
+  return Object.assign(counted, { update(dt: number) { const b = bits; if (!b || dt <= 0) return; for (let i = held.length - 1; i >= 0; i--) { const h = held[i], p = h.a.footAt(h.leg), v = [0, 1, 2].map(k => Math.max(-9, Math.min(9, (p[k] - h.at[k]) / dt))), share = dt / HOLD; h.at = p; h.t += dt; if (h.t > HOLD || !animals.get(h.a.id)) { held.splice(i, 1); continue }
+    const some = () => (rnd() - .5) * .4; for (let n = h.leaves * share + rnd(); n >= 1; n--) { counted.leaves++; b.leaf(p[0] + some(), p[1] + some() * .5, p[2] + some(), .4 + Math.max(0, v[1]) * .5 * rnd() + 1.2 * rnd(), v[0] * .35 * rnd() + some() * 3, v[2] * .35 * rnd() + some() * 3) }
+    for (let n = h.crumbs * share + (h.crumbs ? rnd() : 0); n >= 1; n--) { counted.clods++; b.clod(p[0] + some(), p[1] + some() * .5, p[2] + some(), .012 + .035 * rnd() * rnd(), v[0] * .3 * rnd() + some() * 2, Math.max(0, v[1]) * .5 + .8 * rnd(), v[2] * .3 * rnd() + some() * 2) } } } }) }

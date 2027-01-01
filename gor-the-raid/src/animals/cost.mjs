@@ -1,0 +1,7 @@
+// scripts/look.sh src/animals/cost.mjs <place> <query> [list, comma]      card ms of the animals on the same picture, one run
+//   list 0,1,2,4,8,16,32,64: with parts of the skin left out (bits of uCut in skin.ts), there and back      list n12,n6,n1,n0: with ?crowd=12, then fewer and fewer animals
+import { open, say, power, quiet } from '../../scripts/lib.mjs'
+const [place, query, cuts = '0,1,2,4,8,16,32,64'] = process.argv.slice(2), calm = await quiet(), a = await open('manual&' + query); if (a.broken) { say(a.log); process.exit(1) }
+const list = cuts.split(','), sum = {}, add = (o, k) => Object.entries(o).filter(([n]) => n.startsWith('animals') && k(n)).reduce((s, [, v]) => s + v, 0)
+for (const c of cuts.includes('n') ? list : [...list, ...[...list].reverse()]) { const r = await a.page.evaluate(([p, c]) => { if (c[0] === 'n') while (animals.list.length > +c.slice(1)) animals.remove(animals.list.at(-1).id); else animalCut.value = +c; return measure.time(p) }, [place, c]); (sum[c] ??= []).push([add(r.gpu, n => !n.includes('cast')), add(r.gpu, n => n.includes('cast')), r.wall, add(r.cpu, () => true), add(r.tris, () => true) / 1e3]) }
+const p = power(); console.log(`${p.on.toUpperCase()}, ${p.watt} W, ${p.clock} MHz${calm ? '' : ', SOMEBODY ELSE USED THE CARD'}\n          animals  shadows   whole  processor  thousand triangles`); for (const c of list) for (const v of sum[c]) console.log(c.padEnd(8), v.map((x, i) => x.toFixed(i === 4 ? 0 : 2).padStart(9)).join('')); say(a.log); await a.close(); process.exit(0)

@@ -1,0 +1,7 @@
+// memory and triangles on the three levels, start view in the shape of a phone (master: scripts/anzu/web/levels_show.mjs):   scripts/far_shot.sh L1-anzu src/animals/anzu_levels_show.mjs out/levels
+import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url'; const { open, say, HOME } = await import(pathToFileURL(path.resolve('scripts/lib.mjs')).href)
+const dir = path.resolve(HOME, process.argv[2]), out = []; fs.mkdirSync(dir, { recursive: true })
+for (const [n, q] of [['high', 'q=high'], ['middle', 'q=middle'], ['phone', 'q=low&nobc7']]) { const a = await open('manual&herd=40&' + q, [585, 1266]); if (!a.broken) { await a.page.waitForFunction('window.anzu?.ready', null, { timeout: 40000 }); const at = await a.page.evaluate(() => [anzu.at.x, anzu.at.z])
+  const u = await a.page.evaluate(w => { anzu.hold({ yaw: NaN, wet: .35, ruffle: 0, press: 0, blinkL: 0, blinkR: 0, breath: 0 }); return measure.shot(w) }, [at[0] - .24, at[1] + 3.35, .07, -.20].join(',')); fs.writeFileSync(path.join(dir, n + '.jpg'), Buffer.from(u.split(',')[1], 'base64')); out.push(n + ' ' + JSON.stringify(await a.page.evaluate(() => [walk.ctx.quality.level, walk.ctx.quality.lines, anzu.cost()]))) }
+  for (const l of a.log) if (/shader|anzu/i.test(l)) out.push('ANZU BROKEN ' + String(l).slice(0, 300)); say(a.log); await a.close() }
+fs.writeFileSync(path.join(dir, 'numbers.txt'), out.join('\n') + '\n'); process.exit(0)

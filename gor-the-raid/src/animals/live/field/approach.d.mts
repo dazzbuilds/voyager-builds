@@ -1,0 +1,1 @@
+export function approach(pose: { x: number; z: number; turn: number; speed: number }, point: { x: number; z: number }, how?: { gap?: number; pace?: number; action?: string; interest?: string }): { heading: number; speed: number; action: string; interest: string; bearing: number }

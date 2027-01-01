@@ -1,0 +1,18 @@
+import * as THREE from 'three'
+import type { Orc } from '../orcs/body'
+/* Does the edge really meet the body? The blade is a short line that sweeps from where it was to where it is; the body is a set of rounds between bones. The earliest touch counts, with the exact place on the skin. */
+export type Part = 'head' | 'body' | 'arm' | 'leg'
+export interface Blade { a: THREE.Vector3; b: THREE.Vector3 }
+export interface Contact { at: THREE.Vector3; /** out of the body */ out: THREE.Vector3; part: Part; bone: string; /** 0..1 along the sweep */ k: number }
+export const ROUND: [string, string, number, Part, string][] = [['Head', '', .145, 'head', 'Head'], ['Neck', 'Spine2', .17, 'body', 'Spine2'], ['Spine2', 'Spine', .27, 'body', 'Spine1'], ['Spine', 'Hips', .24, 'body', 'Hips'], ['LeftArm', 'LeftForeArm', .10, 'arm', 'LeftArm'], ['LeftForeArm', 'LeftHand', .08, 'arm', 'LeftForeArm'], ['RightArm', 'RightForeArm', .10, 'arm', 'RightArm'], ['RightForeArm', 'RightHand', .08, 'arm', 'RightForeArm'], ['LeftUpLeg', 'LeftLeg', .14, 'leg', 'LeftUpLeg'], ['LeftLeg', 'LeftFoot', .11, 'leg', 'LeftLeg'], ['RightUpLeg', 'RightLeg', .14, 'leg', 'RightUpLeg'], ['RightLeg', 'RightFoot', .11, 'leg', 'RightLeg']]
+const V = () => new THREE.Vector3, d1 = V(), d2 = V(), r = V(), p = V(), q = V(), a = V(), b = V(), top = V(), bestP = V(), bestQ = V()
+/** nearest points of two lines; gives the distance, puts them into p and q */
+export function lines(a0: THREE.Vector3, a1: THREE.Vector3, b0: THREE.Vector3, b1: THREE.Vector3) { d1.subVectors(a1, a0); d2.subVectors(b1, b0); r.subVectors(a0, b0); const A = d1.lengthSq(), E = d2.lengthSq(), F = d2.dot(r), cl = (x: number) => Math.min(1, Math.max(0, x)); let s = 0, t = 0; if (A < 1e-8 && E < 1e-8) { /* points */ } else if (A < 1e-8) t = cl(F / E); else { const C = d1.dot(r); if (E < 1e-8) s = cl(-C / A); else { const B = d1.dot(d2), D = A * E - B * B; s = D > 1e-8 ? cl((B * F - C * E) / D) : 0; t = (B * s + F) / E; if (t < 0) { t = 0; s = cl(-C / A) } else if (t > 1) { t = 1; s = cl((B - C) / A) } } } p.copy(a0).addScaledVector(d1, s); q.copy(b0).addScaledVector(d2, t); return p.distanceTo(q) }
+/** sweep of a blade through a body; fat = how much thicker than a line the thing is */
+export function meets(o: Orc, was: Blade, now: Blade, fat = .03, steps = 5): Contact | null { const S = o.size * o.kind.thick, wolf = o.kind.wild && o.kind.thick === 1; if (now.b.distanceTo(o.at) > 3.6 * S) return null
+  for (let i = 1; i <= steps; i++) { const k = i / steps; a.lerpVectors(was.a, now.a, k); b.lerpVectors(was.b, now.b, k); let best = 0, hit: (typeof ROUND)[0] | null = null
+    for (const R of ROUND) { const m = o.bone(R[0]).at; if (R[1]) top.copy(o.bone(R[1]).at); else top.set(0, wolf ? -.05 : .17 * S, wolf ? -.38 : -.02 * S).applyQuaternion(o.bone(R[0]).turn).add(m); const e = R[2] * S + fat, d = lines(a, b, m, top), deep = (e - d) / e; if (d < e && deep > best) { best = deep; hit = R; bestP.copy(p); bestQ.copy(q) } }
+    if (hit) { const out = bestP.clone().sub(bestQ); if (out.lengthSq() < 1e-5) out.subVectors(was.b, now.b); out.y *= .6; out.normalize(); return { at: bestQ.clone().addScaledVector(out, hit[2] * S * .92), out, part: hit[3], bone: hit[4], k } } }
+  return null }
+/** the visitor: one round from the knees to the head */
+export function meetsHim(at: THREE.Vector3, eye: number, was: Blade, now: Blade, R = .36): { at: THREE.Vector3; k: number } | null { top.copy(at); top.y += eye + .05; const low = at.clone(); low.y += .45; for (let i = 1; i <= 4; i++) { const k = i / 4; a.lerpVectors(was.a, now.a, k); b.lerpVectors(was.b, now.b, k); if (lines(a, b, low, top) < R) return { at: p.clone(), k } } return null }

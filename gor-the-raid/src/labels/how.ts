@@ -1,0 +1,22 @@
+import { facts, load, safe, type Card, type Source } from './card'
+import { sign } from './signs'
+import { dress } from './style'
+/* The same cards as one calm page to read: `#how`. Opened out of the walk (L) or by its own address; then nothing of the forest is loaded. */
+const PARTS: [Card['kind'], string][] = [['animal', 'The animals'], ['thing', 'What they leave and do'], ['plant', 'The plants'], ['place', 'The place, and you']]
+/** what the page owes to others and must name */
+const THANKS: [string, string][] = [['Trunks', 'Their places and thicknesses come from measured flood forest plots at Leipzig (Rieland and others 2024, PANGAEA 968663), CC BY-SA 4.0. We turned and joined the plots; our table of trees has the same licence.'],
+  ['Sounds', 'Some voices and noises are made from recordings that others share, slowed, cut and mixed by us. CC BY 4.0: bittern, Department of Conservation, New Zealand; elephant trumpets, Fuchs and others 2021, PLoS ONE 0260284; elephant rumbles and peafowl, sound files of PLoS ONE articles 0048907 and 0152759. CC BY 3.0, from radio aporee: lake shore, Vincent Duseigne; swan, Niklas Dahlmann; twigs, Matt Rogalsky; a tree being felled, david m; red-crowned crane, Internet Archive item aporee_58756_67411. CC BY-SA 3.0: African elephants, soundz, radio aporee. The rest is in the public domain or CC0, mostly radio aporee, Wikimedia Commons and the US Fish and Wildlife Service. Leaf shapes: traced from fossils of the Yale Peabody Museum (photos CC0) and drawings of R. W. Brown, USGS 1939. Movement: Astra in Droid. Heavy computing: Instabox. Built with three.js and Claude.'],
+  ['Leaf colours', 'Set after measured leaves of living plants, all CC BY 4.0: Hovi and Rautiainen 2022, Kuusinen and others 2022, Salko 2024, Lamour and others 2021.'],
+  ['Letters', 'Source Serif by Adobe, SIL Open Font License, made smaller for this page.']]
+export function sheet(cards: Card[], close: (() => void) | null): HTMLElement {
+  dress(); const el = document.createElement('div'), all = new Map<string, Source>(); for (const c of cards) for (const s of c.sources ?? []) if (!all.has(s.full)) all.set(s.full, s); const refs = [...all.values()].sort((a, b) => a.full.localeCompare(b.full, 'en')), link = (s: Source) => s.url && /^https:\/\//.test(s.url) ? ` <a href="${encodeURI(s.url)}" target="_blank" rel="noopener noreferrer">${safe(s.url.replace(/^https:\/\/(www\.)?/, ''))}</a>` : ''
+  el.className = 'fb-how'; el.tabIndex = -1; el.setAttribute('role', 'document'); el.setAttribute('aria-label', 'How do we know?')
+  el.innerHTML = `<nav>${close ? '<button type="button"><b>E</b><i>back to the walk</i></button>' : '<a href="./"><i>walk through this forest</i></a>'}</nav><main><h1>How do we know?</h1><p class="lead">Hell Creek, North Dakota, about 66 million years ago. Nobody has ever seen this forest. Everything in it comes from stones and bones, from living relatives, or from a guess. Here is which is which.</p>
+<ul class="key"><li>${sign('known')}<b>Known</b><p>Read from a fossil or a rock.</p></li><li>${sign('kin')}<b>Worked out</b><p>From relatives, models and the laws of nature.</p></li><li>${sign('guess')}<b>Guess</b><p>Nobody knows. We had to choose.</p></li></ul>
+${PARTS.map(([k, t]) => { const l = cards.filter(c => c.kind === k); return l.length ? `<section><h3>${t}</h3>${l.map(c => `<article id="how-${safe(c.id)}"><header><h2>${safe(c.name)}</h2><p class="line">${safe(c.line)}</p></header>${facts(c)}</article>`).join('')}</section>` : '' }).join('')}
+<section><h3>Sources</h3><ol class="refs">${refs.map(s => `<li>${safe(s.full)}.${link(s)}</li>`).join('')}</ol></section><section><h3>With thanks</h3><div class="thanks">${THANKS.map(([k, t]) => `<p><b>${k}</b>${safe(t)}</p>`).join('')}</div></section></main>`
+  if (close) el.querySelector('nav button')!.addEventListener('click', close); return el
+}
+/** the page by itself, address `#how` (index.html): the walk is not loaded */
+export async function page() { document.title = 'How do we know?'; for (const id of ['c', 'load']) document.getElementById(id)?.remove(); document.documentElement.style.background = '#f3eddf'; document.body.style.background = '#f3eddf'
+  try { const el = sheet(await load(), null); document.body.append(el); el.focus({ preventScroll: true }) } catch { document.body.textContent = 'This page could not be loaded. Please try again.' } (window as any).ready = true }

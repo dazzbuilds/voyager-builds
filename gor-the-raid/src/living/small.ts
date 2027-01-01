@@ -1,0 +1,46 @@
+import { air, dice, type Animal } from './animal'
+import { clamp, turnTo, wrap } from './body'
+import type { XZ } from './land'
+import type { Living } from './mind'
+import { NUMBERS as Q } from './numbers'
+import { clear } from './steer'
+/* M1. Small needs that have nothing to do with hunger: skin that itches, wet skin, legs stiff from lying, and a calf that has to run. They grow by themselves, in every animal at its own pace, and count only while all is calm.
+   Nothing calls them up for a watcher. Rubbing needs a trunk of the right size with room beside it, so it happens where such a trunk stands.
+   The movements are Astra's (out/astra/dino/free/leisure and shallows); her distances are kept here, metres for a grown animal. */
+export interface Small { itch: number; /** seconds until it itches again */ pace: number; wet: number; stiff: number; play: number; site: Rub | null; tries: number; /** a calf is under way to it: it stands still */ held: number; /** the water it drinks from: stays the same while it drinks */ water: [number, number, number] | null }
+export const newSmall = (a: Animal): Small => { const r = dice(a.b.seed * .7 + .13); return { itch: r(), pace: Q.itchMin.v + (Q.itchMax.v - Q.itchMin.v) * r(), wet: 0, stiff: 0, play: r() * .9, site: null, tries: 0, held: 0, water: null } }
+interface Rub { x: number; z: number; r: number; side: number; turn: number; px: number; pz: number }
+/** from the root: axis of the trunk ahead, and its bark beside the middle line */
+const REACH: Record<string, [number, number]> = { edmonto: [4.36, .7], edmonto_young: [4.36, .7], trike: [1.95, .94], trike_young: [1.95, .94] }, SCALE: Record<string, number> = { edmonto_young: .462, trike_young: .6 }
+export const QUIRKS = ['rub', 'shake', 'stretch', 'run', 'nuzzle'], isQuirk = (name: string) => QUIRKS.includes(name)
+/** what grows by itself */
+export function grow(m: Living, a: Animal, dt: number) { if (!REACH[a.kind]) return; const s = a.small, k = m.land.cell(a.x, a.z), d = k < 0 ? 0 : m.land.depth[k]; s.itch += dt / s.pace; s.held = Math.max(0, s.held - dt); if (d > a.hip * Q.wetFrom.v) s.wet = 1; else s.wet = Math.max(0, s.wet - dt / Q.dries.v); if (a.act.name === 'rest' && a.ask.do === 'lie') s.stiff = Math.min(1, s.stiff + dt / Q.stiffens.v); if (a.kind === 'edmonto_young') s.play += dt / (Q.playEvery.v * (.6 + .8 * a.b.seed)) }
+/** the nearest trunk with the right thickness and free room for the whole body beside it */
+function trunk(m: Living, a: Animal): Rub | null { const L = m.land, [ahead, beside] = REACH[a.kind].map(q => q * (SCALE[a.kind] ?? 1)); let best: Rub | null = null, s = Q.rubWalk.v
+  for (const [x, z, r, top] of L.solid(a.x, a.z, Q.rubWalk.v, a.hip * 1.3)) { if (r < Q.rubThin.v || r > Q.rubThick.v || top < a.hip * 1.3) continue; const d = Math.hypot(x - a.x, z - a.z) - ahead; if (d > s) continue
+    for (let i = 0; i < 8; i++) { const turn = turnTo(x - a.x, z - a.z) + (i & 1 ? 1 : -1) * ((i + 1) >> 1) * .4, fx = -Math.sin(turn), fz = -Math.cos(turn); for (const side of [1, -1]) { const w = side * (r + beside), px = x - fx * ahead + fz * w, pz = z - fz * ahead - fx * w, k = L.cell(px, pz), D = Math.hypot(px - a.x, pz - a.z) + Math.abs(wrap(turn - a.turn)) * 2; if (D >= s || k < 0 || !L.fits(k, a.wide, a.hip, a.life.tall * a.size) || L.depth[k] > .1 || L.steep[k] > .25 || !clear(m, a, px, pz, turn)) continue; if (m.large.some(o => o !== a && !o.out && Math.abs(o.x - px) < 14 && Math.abs(o.z - pz) < 14 && air(a, { x: px, z: pz, turn }, o, o.place ?? o) < Q.besideDrinker.v)) continue; s = D; best = { x, z, r, side, turn, px, pz } } } } return best }
+/** begins a small thing if one is due. Only when all is calm */
+export function due(m: Living, a: Animal): boolean { const s = a.small, name = a.act.name; if (!REACH[a.kind] || a.step || a.v > .1 || m.time - a.startled < 30 || name === 'drink' && !a.act.left || name === 'rest' || isQuirk(name)) return false; const k = m.land.cell(a.x, a.z), dry = k >= 0 && m.land.depth[k] < a.hip * .1
+  if (s.stiff > .5) { a.begin('stretch'); s.stiff = 0; return true } if (s.wet > .4 && dry) { a.begin('shake'); s.wet = 0; return true }
+  if (name === 'go' || m.time < 20) return false
+  if (s.play > 1 && a.mother) { const mo = a.mother, h = a.herd?.members ?? [a]; if (mo.v < .05 && !mo.act.left && ['eat', 'gather'].includes(mo.act.name) && mo.act.stage !== 1 && h.every(o => o.out || !o.step) && Math.hypot(mo.x - a.x, mo.z - a.z) < 9) { a.begin('run'); return true } }
+  if (s.itch > 1) { const t = trunk(m, a); if (!t) { s.itch = .9; return false } a.begin('rub'); s.site = t; s.tries = 0; a.place = { x: t.px, z: t.pz, turn: t.turn }; return true } return false }
+/** one thought while it does something small */
+export function quirk(m: Living, a: Animal, dt: number) { const act = a.act, s = a.small, ask = a.ask; ask.speed = 0; ask.heading = null; a.goal = null; const over = () => { a.begin('gather'); a.act.left = 1 }
+  if (act.name === 'stretch' || act.name === 'shake') { ask.do = act.name; a.headUp = true; a.why = act.name === 'stretch' ? 'Stiff from lying: stretches.' : 'Shakes the water from its skin.'; if (act.since > (act.name === 'stretch' ? 4.2 : 2.6)) over(); return }
+  if (act.name === 'rub') return rub(m, a, s.site!, dt, over); return calfRun(m, a, a.mother!, over) }
+function rub(m: Living, a: Animal, t: Rub, dt: number, over: () => void) { const act = a.act, s = a.small, ask = a.ask, n = SCALE[a.kind] ?? 1, [ahead, beside] = REACH[a.kind]; a.why = 'Its skin itches: goes to a trunk.'; ask.do = 'walk'
+  if (act.stage === 0) { const b: XZ = [t.px + Math.sin(t.turn) * 3 * a.size, t.pz + Math.cos(t.turn) * 3 * a.size]; if (m.go(a, b, a.k.walk.v * .9, 1.1) || Math.hypot(t.px - a.x, t.pz - a.z) < 2 && Math.abs(wrap(a.turn - t.turn)) < .4) act.stage = 1; if (m.lost(a) || act.since > 60 || a.stuck > 6) { s.itch = .6; over() } return }
+  const fx = -Math.sin(t.turn), fz = -Math.cos(t.turn), left = (t.px - a.x) * fx + (t.pz - a.z) * fz
+  if (act.stage === 1) { if (left > .12) { a.goal = [t.px + fx * 1.5, t.pz + fz * 1.5]; ask.speed = clamp(left * .5, .14, a.k.walk.v * .8); if (act.since > 80 || a.stuck > 5) { s.itch = .6; over() } return } act.stage = 2; act.until = 6 }
+  // stands: turns a little until the bark is just beside the shoulder, then leans
+  const dx = t.x - a.x, dz = t.z - a.z, d = Math.hypot(dx, dz), w = (t.r + beside * n), turn = turnTo(dx, dz) + t.side * Math.asin(Math.min(1, w / d)) * -1, along = Math.sqrt(Math.max(0, d * d - w * w)); ask.heading = wrap(turn)
+  if (act.stage === 2) { ask.do = 'stand'; if (Math.abs(along - ahead * n) > .2 * n) { if (++s.tries > 60) { s.itch = .7; over() } return } if (Math.abs(wrap(a.turn - turn)) > .05) { if ((act.until -= dt) < 0) { s.itch = .7; over() } return } act.stage = 3; act.until = a.between(Q.rubFor.v * .4, Q.rubFor.v * 1.6); m.tell('rubs', a) }
+  ask.heading = null; ask.do = 'rub'; ask.site = { trunk: [t.x, m.land.world.height(t.x, t.z), t.z, t.r] }; a.why = 'Rubs its shoulder on the bark: it itches.'; if ((act.until -= dt) < 0) { s.itch = 0; s.pace = a.between(Q.itchMin.v, Q.itchMax.v); s.site = null; over() } }
+/** away from the mother as fast as it can, a halt, and back to push her side */
+function calfRun(m: Living, a: Animal, mo: Animal, over: () => void) { const act = a.act, s = a.small, ask = a.ask, calm = mo.v < .1 && !mo.step; if (!calm && act.name === 'nuzzle') { s.play = 0; return over() } mo.small.held = 2
+  if (act.name === 'run') { if (!act.from2) { let best: XZ | null = null, far = 6; for (let i = 0; i < 9; i++) { const t = turnTo(a.x - mo.x, a.z - mo.z) + (i & 1 ? 1 : -1) * ((i + 1) >> 1) * .3, p: XZ = [a.x - Math.sin(t) * 9, a.z - Math.cos(t) * 9]; let free = 0; for (let d = 1; d <= 9; d++) { const k = m.land.cell(a.x - Math.sin(t) * d, a.z - Math.cos(t) * d); if (k < 0 || m.land.part[k] !== 1 || m.land.room[k] < a.wide + .3 || m.land.depth[k] > .2 || m.large.some(o => o !== a && o !== mo && !o.out && Math.hypot(o.x - a.x + Math.sin(t) * d, o.z - a.z + Math.cos(t) * d) < 3.5)) break; free = d } if (free > far) { far = free; best = p } } if (!best) { s.play = .7; return over() } act.from2 = best }
+    if (act.since < Q.playRun.v) { a.goal = act.from2; ask.speed = 3.1; ask.do = 'hurry'; ask.haste = .7; a.why = 'Young and full: runs off, just to run.'; return } ask.do = 'look'; a.why = 'Stops and looks round for its mother.'; if (act.since > Q.playRun.v + 2.5 && a.v < .1) { a.begin('nuzzle') } return }
+  // broadside to her flank, a little before the hip
+  const side = (a.x - mo.x) * Math.cos(mo.turn) - (a.z - mo.z) * Math.sin(mo.turn) < 0 ? -1 : 1, on = 1.23, off = 2.75, px = mo.x - Math.sin(mo.turn) * on + Math.cos(mo.turn) * off * side, pz = mo.z - Math.cos(mo.turn) * on - Math.sin(mo.turn) * off * side, d = Math.hypot(px - a.x, pz - a.z)
+  a.why = 'Runs back to push its mother.'; if (act.since > 25) { s.play = 0; return over() } if (act.stage === 0) { ask.do = 'hurry'; a.goal = [px, pz]; ask.speed = clamp(d * .6, .3, 2.2); if (d < .6) { act.stage = 1; act.until = act.since } return } ask.heading = turnTo(mo.x - Math.sin(mo.turn) * on - a.x, mo.z - Math.cos(mo.turn) * on - a.z); ask.do = 'nuzzle'; ask.site = { mother: mo.id }; a.why = 'Pushes its mother\'s side.'; if (act.since > act.until + 4) { s.play = 0; m.tell('nuzzles', a, mo.id); over() } }

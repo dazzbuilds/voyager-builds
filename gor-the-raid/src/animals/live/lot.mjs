@@ -1,0 +1,8 @@
+// node src/animals/live/lot.mjs "<where the roots come from>"     freezes the free places of the land in THIS copy into public/living/lot.dat (src/living/lot.ts). Once, never again: a new file is a new set of mornings
+import fs from 'node:fs'; import path from 'node:path'
+const HOME = path.resolve(import.meta.dirname, '../../..'), D = HOME + '/public/data/', T = { f32: Float32Array, u32: Uint32Array, u16: Uint16Array, i16: Int16Array, u8: Uint8Array, i8: Int8Array }, load = { has: p => fs.existsSync(D + p), json: async p => JSON.parse(fs.readFileSync(D + p, 'utf8')), texture: async () => ({}), bin: async p => { const json = JSON.parse(fs.readFileSync(D + p + '.json', 'utf8')), b = fs.readFileSync(D + p + '.bin'), buf = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), f = n => json.parts.find(q => q.name === n); return { json, has: n => !!f(n), part: n => new T[f(n).type](buf, f(n).offset, f(n).count) } } }
+globalThis.location ??= { search: '' }; globalThis.fetch = async p => new Response(fs.readFileSync(HOME + '/public/' + p)) // E1's hollow, as the page reads it
+const A = await import(HOME + '/out/packed_live/node.mjs'), W = await A.createWorld(load)
+const to = HOME + '/public/living/lot.dat'; if (fs.existsSync(to)) { console.log('there is one already; taking it away means a new set of mornings'); process.exit(1) }
+const land = new A.Land(W, true), out = A.pack(land, [A.WAKE.x, A.WAKE.z], process.argv[2] ?? ''); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, out); console.log(to, out.length, 'bytes', Object.entries(land).filter(([, v]) => Array.isArray(v) && Array.isArray(v[0]) && v[0].length < 4).map(([n, v]) => n + ' ' + v.length).join(', '))
+process.exit(0)

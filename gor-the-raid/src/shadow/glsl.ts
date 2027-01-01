@@ -1,0 +1,20 @@
+import * as THREE from 'three'
+/* Owner W6 (since 24 Dec 02:40 looked after by W5; memory: W6b). sunAt() = how much sun reaches a point, 0..1.
+   The sun is half a degree wide: a shadow edge is as soft as .0093 x the distance to what throws it (18 cm for a trunk 20 m away, nothing where a foot touches the ground). uNearD, uAllD = depth of the two maps as plain numbers, to find that distance. */
+export const UNIFORMS: Record<string, THREE.IUniform> = { uNear: { value: null }, uAll: { value: null }, uNearD: { value: null }, uAllD: { value: null }, /** metres: width of the near map, its depth, the same for the whole forest */ uSunMap: { value: new THREE.Vector4(52, 186, 350, 340) }, uSunTurn: { value: 0 }, /** 0: edges as hard as before, for comparison (?hard) */ uSunSoft: { value: 1 }, uNearM: { value: new THREE.Matrix4 }, uAllM: { value: new THREE.Matrix4 }, uNearOn: { value: 0 } }
+export const GLSL = /* glsl */`
+uniform sampler2DShadow uNear, uAll; uniform highp sampler2D uNearD, uAllD; uniform vec4 uSunMap; uniform mat4 uNearM, uAllM; uniform float uNearOn, uSunTurn, uSunSoft;
+/** 0..1: shade a surface has worked out for itself (trenches in the snow) */ float sunExtra = 1.;
+/** beyond the picture of the whole forest there is light; without this its last row is drawn out into long streaks */
+bool offForest(vec3 q){ vec2 e = abs(q.xy - .5); return max(e.x, e.y) > .498; }
+/** cheap: one look, for light shafts and small things */
+float sunThin(vec3 p){ vec3 q = (uNearM * vec4(p, 1.)).xyz; vec2 e = abs(q.xy - .5); if (uNearOn > .5 && max(e.x, e.y) < .49) return texture(uNear, q); q = (uAllM * vec4(p, 1.)).xyz; return offForest(q) ? 1. : texture(uAll, q); }
+/** set to 1 in look() of a body that MOVES (animals): 6 looks in another direction at every point need several pictures to become quiet; on something that runs they stay as bright dots. Then 18 looks, always in nearly the same directions */ float sunSteady = 0.; /** 0..1: one fixed turn instead of another one at every point (near leaves, W3) */ float sunPhase = -1.; /** 1 (ground, W4): the four points of a block of 2 x 2 share one disc of 24 looks, 6 each, and one answer: no dice from point to point, so no net of dots in half shade, for the price of 6 looks. Only for surfaces that go on evenly over the block, and only where all four points ask (lit() sees to that) */ float sunQuad = 0.;
+/** soft: smallest width of the edge, 1 = one point of the map. Every look first asks how far away the thing in its way is and then goes aside by that much: so leaves 2 m away stay crisp under a crown 40 m away (one common distance washed them out) */
+float sunAt(vec3 p, vec3 n, float soft){ vec3 o = p + n * .03, q = (uNearM * vec4(o, 1.)).xyz; vec2 e = abs(q.xy - .5); bool close = uNearOn > .5 && max(e.x, e.y) < .48; if (!close) { q = (uAllM * vec4(o, 1.)).xyz; if (offForest(q)) return 1.; }
+  vec2 size = close ? uSunMap.xy : uSunMap.zw; vec3 up = (close ? mat3(uNearM) : mat3(uAllM)) * n; float bias = close ? .0006 : .001, least = soft * (close ? .0127 : .035), turn = sunQuad > .5 ? uSunTurn : sunPhase < 0. ? fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))) + uSunTurn) : sunPhase, s = 0.; int looks = sunSteady > .5 ? 18 : 6; turn = sunSteady > .5 ? 1.3 + .35 * turn : 6.2832 * turn; vec2 own = mod(floor(gl_FragCoord.xy), 2.); float each = sunQuad > .5 ? 4. : 1., mine = sunQuad > .5 ? own.x + 2. * own.y : 0.;
+  for (int i = 0; i < looks; i++) { float n_ = float(i) * each + mine, a = turn + n_ * 2.39996, r = sqrt((n_ + .5) / (float(looks) * each)); vec2 d = r * vec2(cos(a), sin(a)); vec2 w = q.xy + d * .28 / size.x; float z = close ? textureLod(uNearD, w, 0.).r : textureLod(uAllD, w, 0.).r, gap = (q.z - z) * size.y, R = max(gap > .25 && uSunSoft > .5 ? min(gap * .00465, .5) : 0., least);      // metres
+    vec3 k = q + up * R * .5; k.xy += vec2(-d.y, d.x) * R / size.x; k.z -= bias; s += close ? texture(uNear, k) : texture(uAll, k); }
+  s /= float(looks); if (sunQuad > .5) { s -= (own.x - .5) * dFdx(s); s -= (own.y - .5) * dFdy(s); s = clamp(s, 0., 1.); }
+  return s; }
+`

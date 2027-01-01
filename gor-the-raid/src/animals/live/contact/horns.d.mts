@@ -1,0 +1,1 @@
+/** Triceratops: walks, faces, holds its horns (Astra, contact/README.md) */ export class Horns { constructor(bind: unknown, ground: (x: number, z: number) => { height: number; mud: number }, at?: { x?: number; z?: number; turn?: number; phase?: number; young?: boolean }); size: number }

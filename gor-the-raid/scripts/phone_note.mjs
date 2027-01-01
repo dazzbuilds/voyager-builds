@@ -1,0 +1,3 @@
+import { chromium, devices } from 'playwright-core'
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true }), c = await b.newContext({ ...devices['iPhone 15'] }), p = await c.newPage(); let n = 0, s = 0; p.on('response', r => { n++; s += +(r.headers()['content-length'] ?? 0) }); await p.goto(process.argv[2]); await p.waitForTimeout(3500); await p.screenshot({ path: 'out/s/phone.jpg', quality: 85 }); console.log('fine pointer', await p.evaluate(() => matchMedia('(any-pointer: fine)').matches), 'files', n, 'KB', Math.round(s / 1024), '|', await p.evaluate(() => document.body.innerText.replace(/\s+/g, ' ')))
+await b.close()

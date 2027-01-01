@@ -1,0 +1,18 @@
+/* Owner W16. Phones have no BC7, they have ASTC. This program squeezes 4 x 4 points into 16 bytes on the card, like the BC7 one in src/plants/pics.ts (same inputs, same output), so pictures take a quarter of the memory there too.
+   Block: one line between two colours (7 bits per value), 10 steps along it (one bit and one fifth-digit each). Khronos Data Format Specification 1.4, chapter 23 (ASTC): block mode 0x241, colour mode 12 (RGBA direct). */
+/** the code of three digits 0..4 in 7 bits, turned round from the rule in the specification */
+const five = (() => { const out = new Array(125).fill(0); for (let Q = 127; Q >= 0; Q--) { const b = (i: number, n = 1) => Q >> i & ((1 << n) - 1); let a, c, d; if (b(1, 2) === 3 && b(5, 2) === 0) { a = c = 4; d = b(0) << 2 | (b(4) & ~b(0) & 1) << 1 | (b(3) & ~b(0) & 1) } else { let C; if (b(1, 2) === 3) { d = 4; C = b(3, 2) << 3 | (~b(5, 2) & 3) << 1 | b(0) } else { d = b(5, 2); C = b(0, 5) } if ((C & 7) === 5) { c = 4; a = C >> 3 & 3 } else { c = C >> 3 & 3; a = C & 7 } } if (a < 5 && c < 5 && d < 5) out[a + c * 5 + d * 25] = Q } return out })()
+export const ASTC = `#version 300 es
+precision highp float; precision highp int; uniform highp sampler2D t; uniform int level, coded; uniform float gain; out highp uvec4 o;
+const uint five[125] = uint[125](${five.map(v => v + 'u').join(',')});
+vec4 get(ivec2 p){ vec4 c = texelFetch(t, min(p, textureSize(t, level) - 1), level); if (coded == 1) { c.rgb = mix(c.rgb * 12.92, 1.055 * pow(max(c.rgb, .0031308), vec3(1. / 2.4)) - .055, step(.0031308, c.rgb)); c.a = min(1., c.a * gain); } return c * 255.; }
+uint turn(uint v){ v = (v >> 1 & 0x55555555u) | (v & 0x55555555u) << 1; v = (v >> 2 & 0x33333333u) | (v & 0x33333333u) << 2; v = (v >> 4 & 0x0f0f0f0fu) | (v & 0x0f0f0f0fu) << 4; v = (v >> 8 & 0x00ff00ffu) | (v & 0x00ff00ffu) << 8; return v >> 16 | v << 16; }
+void main(){ ivec2 b = ivec2(gl_FragCoord.xy) * 4; vec4 c[16]; vec4 m = vec4(0.); for (int i = 0; i < 16; i++) { c[i] = get(b + ivec2(i & 3, i >> 2)); m += c[i]; } m /= 16.;
+  mat4 M = mat4(0.); vec4 lo = vec4(255.), hi = vec4(0.); for (int i = 0; i < 16; i++) { vec4 d = c[i] - m; M += outerProduct(d, d); lo = min(lo, c[i]); hi = max(hi, c[i]); } vec4 v = hi - lo + .01; for (int i = 0; i < 6; i++) { v = M * v; float l = length(v); if (l < 1e-4) { v = vec4(1., 0., 0., 0.); break; } v /= l; }
+  float s0 = 1e9, s1 = -1e9; for (int i = 0; i < 16; i++) { float s = dot(c[i] - m, v); s0 = min(s0, s); s1 = max(s1, s); }
+  uvec4 q0 = uvec4(clamp(floor((m + v * s0) * (127. / 255.) + .5), 0., 127.)), q1 = uvec4(clamp(floor((m + v * s1) * (127. / 255.) + .5), 0., 127.)); uvec4 e0 = q0 << 1 | q0 >> 6, e1 = q1 << 1 | q1 >> 6;
+  if (e1.r + e1.g + e1.b < e0.r + e0.g + e0.b) { uvec4 s = q0; q0 = q1; q1 = s; s = e0; e0 = e1; e1 = s; }      // the other order would mean something else
+  vec4 a = vec4(e0), d = vec4(e1) - a; float n = dot(d, d); uint lowBit[16], digit[16]; for (int i = 0; i < 16; i++) { uint k = n < .5 ? 0u : uint(clamp(floor(dot(c[i] - a, d) / n * 9. + .5), 0., 9.)); lowBit[i] = k > 4u ? 1u : 0u; digit[i] = k > 4u ? 9u - k : k; }
+  uint w0 = 0u, w1 = 0u; for (int g = 0; g < 5; g++) { int i = g * 3; uint Q = five[digit[i] + digit[i + 1] * 5u + digit[i + 2] * 25u], z = lowBit[i] | (Q & 7u) << 1 | lowBit[i + 1] << 4 | (Q >> 3 & 3u) << 5 | lowBit[i + 2] << 7 | (Q >> 5) << 8; int at = g * 10; if (at < 32) w0 |= z << at; if (at == 30) w1 |= z >> 2; if (at > 31) w1 |= z << (at - 32); }
+  w1 |= (lowBit[15] | digit[15] << 1) << 18;
+  o = uvec4(0x241u | 12u << 13 | q0.r << 17 | q1.r << 24 | q0.g << 31, q0.g >> 1 | q1.g << 6 | q0.b << 13 | q1.b << 20 | q0.a << 27, q0.a >> 5 | q1.a << 2 | turn(w1), turn(w0)); }`

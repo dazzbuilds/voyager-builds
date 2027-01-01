@@ -1,0 +1,23 @@
+import * as THREE from 'three'
+import type { Bin, Loader, TypedArray, When } from './types'
+const TYPES: Record<string, any> = { f32: Float32Array, u32: Uint32Array, u16: Uint16Array, i16: Int16Array, u8: Uint8Array, i8: Int8Array }, RANK: When[] = ['first', 'soon', 'later'], ROOT = 'data/'
+/** Files of public/data. At most 6 at once, nearest need first. data/manifest.json (written by the packer): { "files": { "plants/katsura.bin": 241000, ... } } */
+export async function createLoader(renderer: THREE.WebGLRenderer): Promise<Loader> {
+  /* All small lists in one file, asked for by index.html together with the program (scripts/pack_web.mjs makes it for a finished page, N1): 130 files of 3 kB each waited 40 ms for an answer, six at a time. Without it, in tests, one by one as before */
+  const lists: Record<string, any> = document.getElementById('lists') ? await fetch(ROOT + 'lists.json').then(r => r.ok ? r.json() : {}).catch(() => ({})) : {}
+  const files: Record<string, number> = lists['manifest.json']?.files ?? await fetch(ROOT + 'manifest.json').then(r => r.ok && r.headers.get('content-type')?.includes('json') ? r.json() : { files: {} }).then(m => m.files ?? {}).catch(() => ({})), kept = new Map<string, Promise<any>>(), queue: { rank: number; go: () => Promise<void> }[] = []; let busy = 0, asked = 0, came = 0
+  const next = () => { while (busy < 6 && queue.length) { let k = 0; for (let i = 1; i < queue.length; i++) if (queue[i].rank < queue[k].rank) k = i; busy++; queue.splice(k, 1)[0].go().finally(() => { busy--; next() }) } }
+  const got = (path: string, when: When) => new Promise<Response>((ok, no) => { const size = files[path] ?? 1e5; if (when === 'first') asked += size; queue.push({ rank: RANK.indexOf(when), go: async () => { try { const r = await fetch(ROOT + path); if (!r.ok) throw new Error(`${path}: ${r.status}`); const b = await r.arrayBuffer(); self.bytes += b.byteLength; if (when === 'first') came += size; ok(new Response(b)) } catch (e) { no(e) } } }); next() })
+  // a picture asked for in two forms (eleven barks, 5 MB) travels once: its file is kept for half a minute (N1)
+  const files2 = new Map<string, Promise<ArrayBuffer>>(), fetched = (path: string, when: When) => { if (!path.endsWith('.webp')) return got(path, when); let p = files2.get(path); if (!p) { p = got(path, when).then(r => r.arrayBuffer()); files2.set(path, p); const off = () => { files2.delete(path) }; p.then(() => setTimeout(off, 30000), off) } return p.then(b => new Response(b)) }
+  const once = <T>(key: string, f: () => Promise<T>): Promise<T> => { let p = kept.get(key); if (!p) { p = f(); kept.set(key, p); p.catch(() => kept.delete(key)) } return p }
+  let ktx: Promise<any> | undefined
+  const self: Loader = { bytes: 0, has: p => p in files, progress: () => asked ? came / asked : 1,
+    json: (p, w = 'soon') => once('j ' + p, () => p in lists ? Promise.resolve(lists[p]) : fetched(p, w).then(r => r.json())), raw: (p, w = 'soon') => once('r ' + p, () => fetched(p, w).then(r => r.arrayBuffer())),
+    bin: (p, w = 'soon') => once('b ' + p, async () => { const [json, buf] = await Promise.all([self.json<any>(p + '.json', w), self.raw(p + '.bin', w)]), find = (n: string) => json.parts.find((q: any) => q.name === n); return { json, has: n => !!find(n), part<T extends TypedArray>(n: string) { const q = find(n); if (!q) throw new Error(`${p}.bin has no part ${n}`); return new TYPES[q.type](buf, q.offset, q.count) as T } } as Bin }),
+    texture: (p, o = {}) => once('t ' + p + (o.srgb ? ' s' : '') + (o.repeat ? ' r' : ''), async () => { const end = ['ktx2', 'webp', 'png'].find(e => `${p}.${e}` in files); if (!end) throw new Error(`no picture ${p} in manifest.json`); let t: THREE.Texture
+      if (end === 'ktx2') { ktx ??= import('three/addons/loaders/KTX2Loader.js').then(m => new m.KTX2Loader().setTranscoderPath('basis/').detectSupport(renderer)); const buf = await self.raw(`${p}.ktx2`, o.when); t = await new Promise(async (ok, no) => (await ktx).parse(buf.slice(0), ok, no)) }      // slot: needs an encoder for the packer and three/examples/jsm/libs/basis copied to public/basis; not tested yet
+      else { const b = await (await fetched(`${p}.${end}`, o.when ?? 'soon')).blob(); t = new THREE.Texture(await createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = false; t.generateMipmaps = o.mips !== false; t.minFilter = o.mips === false ? THREE.LinearFilter : THREE.LinearMipmapLinearFilter }
+      t.colorSpace = o.srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 4; if (o.repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t }) }
+  return self
+}

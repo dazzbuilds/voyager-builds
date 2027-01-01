@@ -1,0 +1,30 @@
+/* Limbs that carry something and therefore must never be left out (B8, 25 Dec). limbs.ts gives every branch to the nearest wood it can find; where a trunk or stem is built of several pieces the carrying piece can come out as a "limb" of a few per cent, and without it the crown above hangs in the air.
+   Found by scripts/world/hang.sh and proven a second time with scripts/world/hang_grid.py (cubes of 2 cm; half of the first list were false alarms): make it anew when a tree is packed anew or limbs.ts counts differently. Numbers as in limbs.ts, limb 1 = bit 0. */
+export const HOLD: Record<string, number[]> = {
+  P_deadwood_thin_1: [8],
+  P_deadwood_thin_4: [8],
+  P_deadwood_thin_6: [16],
+  P_dryophyllum_t_tree_6: [6],
+  P_dryophyllum_t_young_4: [3],
+  P_dryophyllum_tree_2: [2],
+  P_dryophyllum_young_young_1: [2],
+  P_erlingdorfia_tree_5: [4],
+  P_ginkgo_tree_2: [6],
+  P_ginkgo_tree_3: [12],
+  P_ginkgo_tree_4: [2, 4, 10],
+  P_grewiopsis_thin_2: [4],
+  P_grewiopsis_tree_3: [1],
+  P_hc199_tree_1: [2],
+  P_katsura_tree_2: [1],
+  P_liriodendrites_tree_4: [6, 9],
+  P_liriodendrites_tree_6: [6],
+  P_liriodendrites_tree_7: [14],
+  P_marmarthia_p_tree_3: [1],
+  P_marmarthia_p_tree_4: [11],
+  P_marmarthia_t_tree_4: [4],
+  P_marmarthia_t_tree_8: [3],
+  P_metasequoia_tree_1: [4],
+  P_nyssa_tree_2: [9],
+  P_rhamnus_tree_2: [1, 16],
+  P_taxodium_tree_3: [12]
+}

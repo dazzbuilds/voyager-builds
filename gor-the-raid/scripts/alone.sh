@@ -1,0 +1,5 @@
+#!/bin/bash
+# scripts/alone.sh <command ...>: for measurements of speed. Waits (at most WAIT seconds, 600) until nobody else uses the card or more than two cores, runs the command, and says afterwards whether others worked at the same time.
+t=$(date +%s); calm=0; while :; do m=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits); o=$(top -bn1 -d1 | awk 'NR>7 && $9 > 60 && $12 !~ /^(claude|top)$/ { s += $9 } END { print int(s) }'); if [ "$m" -lt 150 ] && [ "${o:-0}" -lt 200 ]; then calm=$((calm+1)); else calm=0; fi; [ $calm -ge 3 ] && break; [ $(( $(date +%s) - t )) -gt "${WAIT:-600}" ] && { echo "NOT ALONE: card $m MiB, others $o % after waiting"; break; }; sleep 3; done
+L=$(mktemp); ( while sleep 2; do top -bn1 | awk 'NR>7 && $9 > 60 && $12 !~ /^(chrome|node|claude|top)$/ { print $12 }'; done > "$L" ) & W=$!
+"$@"; r=$?; kill $W 2>/dev/null; wait $W 2>/dev/null; if [ -s "$L" ]; then echo "disturbed by: $(sort "$L" | uniq -c | sort -rn | head -4 | tr -s ' \n' ' ') (samples of 2 s)"; else echo "alone the whole time"; fi; rm -f "$L"; exit $r

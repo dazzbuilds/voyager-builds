@@ -1,0 +1,331 @@
+{
+ "about": "The only numbers for how deep a foot goes in. Read by src/touch/feet.ts and by scripts/touch/tread.py. pressure (kPa) = k * z^n / (1 - (z / soft)^2), z and soft in metres, plus the skin of wet mud. ground: rows [wetness of Ground.wet, k in kPa/m^n, n]; between rows k runs geometrically, n straight. soft: metres down to firm ground when wet, dry: share of it when dry. rim: rows [wetness, height of the rim / depth].",
+ "status": "24 Dec, numbers from docs/research/touch.md (sources there). K measured, R relative, C calculated, G guess. Tested against people, elephant, cows, emu, guineafowl and real tyrannosaur prints: node src/touch/treads.mjs",
+ "ground": {
+  "mud": {
+   "rows": [
+    [
+     0,
+     1400,
+     0.2
+    ],
+    [
+     0.25,
+     440,
+     0.25
+    ],
+    [
+     0.5,
+     180,
+     0.25
+    ],
+    [
+     0.8,
+     62,
+     0.25
+    ],
+    [
+     1,
+     30,
+     0.25
+    ]
+   ],
+   "soft": 0.15,
+   "dry": 0.55,
+   "rim": [
+    [
+     0.45,
+     0
+    ],
+    [
+     0.7,
+     0.7
+    ],
+    [
+     1,
+     0.2
+    ]
+   ],
+   "stick": 0.8,
+   "from": "K/C: clay loses strength about 35 times from crumbling to flowing, 100 * 35^-wet kPa, carries 6 times that; n of wet clay .1 to .3. Layer: flood mud on river banks 13.8 cm K. Rim: 0 in firm clay K, .6 to 1.4 in plastic silt K, .2 in soup G"
+  },
+  "sand": {
+   "rows": [
+    [
+     0,
+     1300,
+     1.0
+    ],
+    [
+     0.5,
+     3400,
+     0.79
+    ],
+    [
+     1,
+     2600,
+     0.79
+    ]
+   ],
+   "soft": 0.08,
+   "dry": 1,
+   "rim": [
+    [
+     0,
+     0.2
+    ],
+    [
+     1,
+     0.2
+    ]
+   ],
+   "stick": 0.1,
+   "from": "K dry loose sand; K elephant on river sand; damp is firmest K. The loose layer is there when it is DRY"
+  },
+  "litter": {
+   "rows": [
+    [
+     0,
+     1900,
+     0.8
+    ],
+    [
+     0.5,
+     1200,
+     0.7
+    ],
+    [
+     1,
+     520,
+     0.55
+    ]
+   ],
+   "soft": 0.1,
+   "rim": [
+    [
+     0,
+     0.05
+    ],
+    [
+     1,
+     0.05
+    ]
+   ],
+   "stick": 0.15,
+   "from": "G, nothing measured found: rooted sandy loam under leaves",
+   "dry": 0.55
+  },
+  "swamp": {
+   "rows": [
+    [
+     0,
+     600,
+     0.45
+    ],
+    [
+     0.5,
+     110,
+     0.35
+    ],
+    [
+     0.8,
+     40,
+     0.3
+    ],
+    [
+     1,
+     9,
+     0.3
+    ]
+   ],
+   "soft": 0.55,
+   "dry": 0.55,
+   "rim": [
+    [
+     0.4,
+     0
+    ],
+    [
+     0.7,
+     0.3
+    ],
+    [
+     1,
+     0.2
+    ]
+   ],
+   "stick": 1.0,
+   "from": "wet end fitted by W17 to a guineafowl of 1.5 kg, 6 kPa, that sank up to 15.5 cm in half liquid mud K (the row 4, .5 of touch.md gives 37 cm at 6 kPa): a person goes in 45 cm there, so it counts only at the edge of the pond; on the trodden way (path over .05) wetness of swamp ends at .7. Dry end G. Layer: muck .4 to 1.3 m K"
+  },
+  "moss": {
+   "rows": [
+    [
+     0,
+     1500,
+     0.8
+    ],
+    [
+     0.5,
+     1000,
+     0.75
+    ],
+    [
+     1,
+     480,
+     0.6
+    ]
+   ],
+   "soft": 0.12,
+   "rim": [
+    [
+     0,
+     0.04
+    ],
+    [
+     1,
+     0.04
+    ]
+   ],
+   "stick": 0.3,
+   "from": "G, nothing measured found",
+   "dry": 0.55
+  },
+  "path": {
+   "rows": [
+    [
+     0,
+     1900,
+     0.2
+    ],
+    [
+     0.5,
+     670,
+     0.35
+    ],
+    [
+     1,
+     180,
+     0.35
+    ]
+   ],
+   "soft": 0.13,
+   "rim": [
+    [
+     0.45,
+     0
+    ],
+    [
+     0.7,
+     0.5
+    ],
+    [
+     1,
+     0.2
+    ]
+   ],
+   "stick": 0.5,
+   "from": "cows on wet rooted clay loam 3.7 to 3.9 cm K; rest G",
+   "dry": 0.55
+  }
+ },
+ "layer": {
+  "full_at": 0.6,
+  "wander": 0.62,
+  "every": 3.1,
+  "roots": 0.6,
+  "note": "soft layer = mean of the grounds * (dry .. 1 with wetness up to full_at) * (1 +- wander, over 'every' metres) * (1 - roots * how rooted). wander from flood mud .05 to .60 m K; the rest G. Where roots are dense, mud counts as path (cow on grassland K)"
+ },
+ "feet": {
+  "human": {
+   "area": 0.27,
+   "tip": 1.5,
+   "from": "boot sole; toes 1.1 to 1.6 cm deeper than the heel K"
+  },
+  "trex_foot": {
+   "area": 0.343,
+   "tip": 1.3,
+   "from": "our print shape, scripts/ground/prints.py"
+  },
+  "edmonto_foot": {
+   "area": 0.538,
+   "tip": 1.25,
+   "from": "our print shape"
+  },
+  "edmonto_hand": {
+   "area": 0.353,
+   "tip": 1.05,
+   "from": "our print shape, 13 x 22 cm, length = the 22; T22: 11 x 18.5 cm"
+  },
+  "trike_foot": {
+   "area": 0.627,
+   "tip": 1.15,
+   "from": "our print shape"
+  },
+  "trike_hand": {
+   "area": 0.939,
+   "tip": 1.1,
+   "from": "our print shape, 33 x 41 cm"
+  },
+  "thescelo_foot": {
+   "area": 0.46,
+   "tip": 1.3,
+   "from": "C: 215 to 230 cm2 of its own sole carry once it is 2 to 5 cm in (175 at 1 cm), length .22; scripts/thescelo/sole.py. tip GUESS"
+  },
+  "other": {
+   "area": 0.45,
+   "tip": 1.2,
+   "from": "GUESS"
+  }
+ },
+ "bodies": {
+  "human": {
+   "kg": 78,
+   "hip": 0.92,
+   "foot": 1.0,
+   "hand": 0,
+   "foot_length": 0.3
+  },
+  "trex": {
+   "kg": 8800,
+   "hip": 3.1,
+   "foot": 1.0,
+   "hand": 0,
+   "foot_length": 0.75
+  },
+  "edmonto": {
+   "kg": 5600,
+   "hip": 2.45,
+   "foot": 0.92,
+   "hand": 0.08,
+   "foot_length": 0.59,
+   "hand_length": 0.22,
+   "note": "hand share C: .08 gives about 260 kPa, elephants 170 to 320 K. The volume centre of our own body asks for .22 = 707 kPa on the small hand: not believable, and hand prints are often missing K"
+  },
+  "trike": {
+   "kg": 7000,
+   "hip": 2.2,
+   "foot": 0.55,
+   "hand": 0.45,
+   "foot_length": 0.55,
+   "hand_length": 0.33
+  },
+  "thescelo": {
+   "kg": 272,
+   "hip": 0.77,
+   "foot": 1.0,
+   "hand": 0,
+   "foot_length": 0.22
+  }
+ },
+ "skin": {
+  "deep": 0.021,
+  "from_wet": 0.4,
+  "kPa": 6,
+  "on": [
+   "mud",
+   "path",
+   "swamp"
+  ],
+  "note": "surface of wet mud has only .5 to 6.5 kPa strength K; form G, .021 fitted to the .9 cm of a guineafowl in firm wet mud. deep * ((wet - from_wet) / (1 - from_wet))^2 * (1 - exp(-pressure / kPa))"
+ }
+}

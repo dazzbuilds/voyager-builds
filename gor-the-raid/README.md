@@ -1,0 +1,64 @@
+# GOR: the raid
+
+A winter action game in the browser. At night an ember flies out of a dying fire, and Gor follows it over the black ice to the First Wolf. He wakes to a burning village: fists in the longhouse, sneaking at the stores, axe fights, war wolves, a frost troll, and a seventy-metre ice serpent that is first fought and then ridden. About 8 to 12 minutes, 13 parts.
+
+**[Play it](https://8080-agrnbyca2fp2i7gfiz72aa7hy4.instabox.tech)**: a computer with mouse, keyboard and a graphics card, in Chrome. 326 MB are loaded on the first visit. The page may need a few seconds to wake up.
+
+![The storm of burning arrows](docs/fire-storm.webp)
+![Riding the serpent](docs/ride.webp)
+
+## Controls
+
+Press **H** in the game at any time for the full guide.
+
+| Key | Does |
+|---|---|
+| Mouse, W A S D, Shift | look, walk, run |
+| Left mouse | strike; hold for a heavy blow |
+| Right mouse, then left | aim, throw the axe |
+| R | call the axe back; it cuts whoever stands in its way |
+| Q | block; just before the blow lands: parry |
+| Space | dodge |
+| C | crouch, sneak |
+| F | kick; from behind, unseen: silent kill |
+| V | headbutt, also through a guard |
+| X | rage, when the red vein is full |
+| T, held | the Stillness: the world stands, he does not |
+| Z | keep the eye on one enemy |
+| E | act, when the sign shows |
+| H, Esc, M | guide, pause, sound |
+
+`?beat=volley` in the address starts at the fire storm. Others: `ember`, `lake`, `wolf`, `wake`, `yard`, `stores`, `ward`, `troll`, `ice`, `ride`, `duel`, `end`. With `?auto=1` a robot plays.
+
+## Made with Voyager
+
+The three orc models were generated in Voyager from reference pictures. Further characters, voices, sound effects and music were generated there for this game too. Everything else is code: three.js, WebGL 2, TypeScript, no game engine. All sources are in [CREDITS.md](CREDITS.md).
+
+## Run it yourself
+
+Node 22 or newer, and the GitHub CLI signed in for the data.
+
+    npm install
+    npm run data      # models, textures, sound: 543 MB into public/
+    npm run dev       # http://127.0.0.1:5210
+    npm run build     # finished game in dist/
+    npm run play      # serves dist/ and opens it
+
+`npm run web` makes the packed version for the internet (needs Python with Pillow). `node play.mjs --dir web --host 0.0.0.0 --port 8080` serves it.
+
+## Where things are
+
+| Folder | What |
+|---|---|
+| `src/raid` | the story, part by part; fire storm, dream and ending |
+| `src/me`, `src/fight` | the hero, his camera, blows, throw, enemies |
+| `src/orcs` | bodies, cloth, hair, skin, wounds |
+| `src/wyrm`, `src/spirit`, `src/ward`, `src/fort` | serpent, other world, village |
+| `src/snow`, `src/winter`, `src/ice`, `src/gale`, `src/light` | deep snow, frozen lake, wind, light |
+| `src/ui/guide.ts` | every word of the guide |
+| `src/core/quality.ts` | keeps the picture sharp and smooth by itself |
+
+## Checks
+
+- `node scripts/keys_test.mjs <address> <out folder> ui,keys,parts,end`: real mouse and keyboard; every key does what the guide says, every part opens
+- `node scripts/played.mjs "<address>?auto=1" <out.json>`: a robot plays from the first click to the last card

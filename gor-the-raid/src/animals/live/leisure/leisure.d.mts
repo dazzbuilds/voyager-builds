@@ -1,0 +1,1 @@
+/** drink, rub, shake, stretch around a Field(ed) or a Horns that stands (Astra, leisure/README.md) */ export class Leisure { constructor(body: unknown, touch: unknown); body: any; mode: string | null; advance(seconds: number, wish: object): any; sample(): any; drain(): any[] }

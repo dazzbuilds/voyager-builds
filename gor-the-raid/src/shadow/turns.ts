@@ -1,0 +1,4 @@
+/* W3, for W6b, W8 and W4 (24 Dec). Three pictures are drawn beside the main one, but not every time: the mirror (every 2nd picture), the near tree shadows (every 4th), pieces of the ground (cache.ts, about every 2nd while walking).
+   When they fell together that picture cost 2 to 3 ms more than its neighbours, and those were the late ones. So they make way for each other: the mirror goes first, the shadows take a picture without mirror, the ground one without both.
+   Nobody starves when the mirror is needed in every picture (fast turns): the shadows come after 5 pictures at the latest, the ground after 4, and at once when much ground is waiting (running). */
+export const turns = { /** the mirror will probably be drawn in the picture that now begins (water/mirror.ts says so one picture ahead) */ mirror: false, /** the near shadows were drawn in this picture */ shadow: false }

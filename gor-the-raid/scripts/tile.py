@@ -1,0 +1,2 @@
+import sys,glob; from PIL import Image
+d,c,w=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]); f=sys.argv[4:] or sorted(glob.glob(d+'/*.jpg')); f=[x if '/' in x else d+'/'+x+'.jpg' for x in f if 'sheet' not in x]; im=[Image.open(x) for x in f]; h=int(im[0].height*w/im[0].width); o=Image.new('RGB',(c*w,-(-len(im)//c)*h)); [o.paste(i.resize((w,h)),((k%c)*w,(k//c)*h)) for k,i in enumerate(im)]; o.save(d+'/sheet.jpg',quality=88); print([x.split('/')[-1][:-4] for x in f])

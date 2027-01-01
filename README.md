@@ -1,0 +1,15 @@
+# Voyager builds
+
+Games and scenes made with [Voyager](https://x.com/startvoyager), one folder each.
+
+| Project | What it is | Play |
+|---|---|---|
+| [GOR: the raid](gor-the-raid) | Winter action game in the browser, third person: an orc, a burning village, a frost troll and an ice serpent you end up riding | [Play in the browser](https://8080-agrnbyca2fp2i7gfiz72aa7hy4.instabox.tech) (computer with mouse and keyboard, 326 MB) |
+
+[![Gor throws the storm of burning arrows back](gor-the-raid/docs/fire-storm.webp)](gor-the-raid)
+
+## Adding a project
+
+1. A folder of its own with a `README.md` (what it is, how to play, how to run, what came from Voyager), a `CREDITS.md` and two to four pictures in `docs/`.
+2. Code goes into the repository. Heavy data (models, textures, sound) goes as a zip to a release named `<folder>-v1`, and `scripts/data.sh` in the folder fetches it. That keeps a clone small however many projects there are.
+3. One line in the table above.

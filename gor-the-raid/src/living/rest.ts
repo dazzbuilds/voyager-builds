@@ -1,0 +1,24 @@
+import type { Animal, Belief } from './animal'
+import { clamp } from './body'
+import type { Living } from './mind'
+import { NUMBERS as Q } from './numbers'
+import { NAME } from './why'
+/* M1. Rest is not a switch. Sleep has a depth; ears, nose and half-closed eyes go on working, weaker the deeper it sleeps (mind.ts, sense).
+   Something new or something that comes nearer: the breath stops short, an eye opens, then the head lifts while the body still lies. If it stays quiet the animal sinks again with a sigh; if it comes on, it rises. */
+export interface Nap { stage: 'sleep' | 'startled' | 'awake'; /** 0 dozes .. 1 deep */ depth: number; until: number; who: string | null; /** seconds to the next small stir, seconds it still lasts, to which side */ next: number; left: number; side: number; peek: number }
+export const newNap = (a: Animal): Nap => ({ stage: 'sleep', depth: .15, until: 0, who: null, next: a.between(Q.stirMin.v, Q.stirMax.v), left: 0, side: 1, peek: a.between(4, 14) })
+/** somebody large, or the visitor, who is new or comes nearer than what it has got used to. No need may outweigh this for ever */
+export function comes(m: Living, a: Animal, within: number): Belief | null { let r: Belief | null = null, least = within; for (const b of a.known.values()) { if (m.time - b.t > 1.6 || b.how === 'smelt' && b.id !== 'visitor') continue; const o = b.id === 'visitor' ? null : m.get(b.id); if (b.id !== 'visitor' && (!o || o.dead || o.kg < 400)) continue; const d = Math.hypot(b.x - a.x, b.z - a.z) + (b.id === 'visitor' ? 0 : 12), used = a.peace.get(b.id) ?? 1e9, v = Math.hypot(b.vx, b.vz); if (d > used * Q.nearer.v && !(v > Q.fast.v && d < used)) { if (d > used * 2.2) a.peace.delete(b.id); continue } if (d < least) { least = d; r = b } } return r }
+/** small life of a resting body, seldom and uneven. Returns true while it stirs */
+export function stir(a: Animal, n: Nap, dt: number) { if (n.left > 0) { n.left -= dt; return true } a.ask.stir = ''; if ((n.next -= dt) > 0) return false; n.next = a.between(Q.stirMin.v, Q.stirMax.v); const r = a.rnd(); a.ask.stir = r < .4 ? 'sigh' : r < .72 ? 'head' : 'tail'; n.left = a.ask.stir === 'sigh' ? 2.6 : a.ask.stir === 'head' ? a.between(2.5, 5) : 1.5; n.side = a.rnd() < .5 ? -1 : 1; return true }
+/** one thought of a lying animal. Returns whom it gets up for, or null */
+export function nap(m: Living, a: Animal, dt: number): Belief | null { const n = a.nap ??= newNap(a), ask = a.ask; ask.do = 'lie'; ask.speed = 0; ask.heading = null; a.goal = null; ask.tense = 0
+  if (n.stage === 'sleep') { n.depth = Math.min((.35 + .6 * a.needs.tired) * (.7 + .3 * Math.sin(m.time / Q.sleepWave.v * 6.28 + a.b.seed * 6)), n.depth + dt / Q.fallAsleep.v); a.headUp = false; const c = comes(m, a, 60); if (c) { n.stage = 'startled'; n.who = c.id; n.until = Q.wakeMin.v + (Q.wakeMax.v - Q.wakeMin.v) * a.rnd() * (.4 + .6 * n.depth); ask.stir = 'still'; ask.eyes = .3; m.tell('wakes', a, c.id) } else { // birds asleep open an eye for a moment again and again
+      if ((n.peek -= dt) < -1.1) n.peek = a.between(6, 22); ask.eyes = n.peek < 0 ? .5 : 0; if (stir(a, n, dt) && ask.stir === 'head') { const t = a.turn + n.side * .6; m.gaze(a, a.x - Math.sin(t) * 12, a.z - Math.cos(t) * 12, 1.5) } a.why = ask.stir === 'sigh' ? 'Asleep. Breathes out long.' : n.depth > .5 ? 'Asleep in cover. Large hunters rest most of the day.' : 'Dozes. Ears and nose stay awake.'; return null } }
+  const b = n.who ? a.known.get(n.who) : undefined, you = b?.id === 'visitor', d = b ? Math.hypot(b.x - a.x, b.z - a.z) : 99, v = b ? Math.hypot(b.vx, b.vz) : 0, name = you ? 'you' : b ? NAME(b.what) : 'something'
+  if (n.stage === 'startled') { a.why = 'Its breath stops short, one eye opens: something is there.'; ask.stir = 'still'; ask.eyes = Math.min(1, ask.eyes + dt * 1.5); n.depth = Math.max(0, n.depth - dt); if ((n.until -= dt) <= 0) { n.stage = 'awake'; n.until = a.between(Q.watchMin.v, Q.watchMax.v); n.depth = 0; const w = n.who ? a.known.get(n.who) : undefined; if (w && Math.hypot(w.x - a.x, w.z - a.z) < Q.roarWake.v) a.grudge = n.who! } return null }
+  ask.eyes = 1; a.headUp = true; ask.tense = .3
+  if (n.until > 0) { ask.stir = 'lift'; if (b) m.gaze(a, b.x, b.z); a.why = `Head up, still lying: watches ${name}, ${Math.round(d)} m.`; if (b && m.time - b.t < 2 && (d < Q.riseAt.v || v > Q.fast.v && d < Q.riseAt.v * 2)) return b; if (!b || v < .25 || d > 40) n.until -= dt; return null }
+  // nothing more happens: a sigh, and it sinks again
+  if (n.until > -2.6) { n.until -= dt; ask.stir = 'sigh'; ask.eyes = .6; a.why = you ? 'You stay quiet. It breathes out and puts its head down.' : 'All quiet. It breathes out and puts its head down.'; return null }
+  if (n.who) { a.peace.set(n.who, d); if (a.news.has(n.who)) a.news.set(n.who, .1) } n.stage = 'sleep'; n.depth = .1; n.who = null; ask.stir = ''; return null }

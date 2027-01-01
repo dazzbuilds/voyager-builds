@@ -1,0 +1,13 @@
+import type { Kind } from './table'
+/* W11. When and where feet come down. Only for bodies without a movement file; as soon as Astra's movement plays, the file says it (src/animals). */
+/** length of one whole cycle (left foot to left foot) at this speed. Rule of Alexander 1976 for all walking animals: 2.3 x hip x (v2 / g hip) ^ .3, RELATIVE. A heavy animal keeps one foot on the ground, so one step cannot be longer than a leg can sweep while it stands: 2.78 m in our tested poses of the Tyrannosaurus = .98 x hip */
+export function stride(k: Kind, v: number): number { const h = k.hip.v, a = 2.3 * h * Math.pow(Math.max(.02, v * v / (9.81 * h)), .3), least = k.kg.v > 5000 && k.legs === 2 ? 1.36 * h : .5 * h; return Math.min(Math.max(a, least), k.kg.v > 400 ? 1.96 * h : 4 * h) }
+/** order of the feet in the cycle: hind left, front left, hind right, front right (G10, docs/motion_trike.md) */ export const ORDER4 = [0, .23, .5, .73], ORDER2 = [0, .5]
+export interface Down { /** number of the foot: 0 hind left, 1 hind right, 2 front left, 3 front right */ foot: number; x: number; z: number; /** -1 left, 1 right */ side: number; turn: number; length: number; name: string; /** kg pressing at the hardest moment */ weight: number; /** seconds on the ground */ time: number; /** m/s of the body */ speed: number }
+/** which feet touch down between two moments of the cycle (0..1) */
+export function downs(k: Kind, kg: number, x: number, z: number, turn: number, v: number, was: number, now: number, running: boolean, out: Down[] = []): Down[] {
+  if (!k.feet.length) return out; const four = k.legs === 4 && !(running && k.what.startsWith('Edmonto')), order = four ? ORDER4 : ORDER2, S = stride(k, v), size = Math.cbrt(kg / k.kg.v), fx = -Math.sin(turn), fz = -Math.cos(turn)
+  order.forEach((p, i) => { const a = was - p, b = now - p; if (Math.floor(b) === Math.floor(a)) return; const front = four && i % 2 === 1, right = four ? i > 1 : i === 1, side = right ? 1 : -1, F = k.feet[front ? 1 : 0], duty = running ? .52 : .66, across = side * (k.legs === 2 ? .06 : front ? .16 : .11) * k.hip.v * size, along = (front ? k.front * .9 : 0) * size + S * duty * .5 * (four ? .8 : 1)
+    // the harder a foot is used the shorter it stands: middle load = weight x share / time on the ground, highest 1.5 times that (RELATIVE, all running animals); at a walk about once the share
+    const share = four ? F[2] : 1, peak = kg * share * (running ? 1.5 / (2 * duty) * (four ? 1.4 : 1) : 1.05)
+    out.push({ foot: (front ? 2 : 0) + (right ? 1 : 0), x: x + fx * along - fz * across, z: z + fz * along + fx * across, side, turn, length: F[0] * size, name: F[1], weight: peak, time: S / Math.max(.2, v) * duty, speed: v }) }); return out }

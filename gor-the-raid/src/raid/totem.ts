@@ -1,0 +1,30 @@
+import * as THREE from 'three'
+import type { Ctx } from '../core/types'
+import type { FightApi, Fighter } from '../fight'
+import type { SpiritApi } from '../spirit'
+import type { EarApi } from '../osound'
+/* While the rage lasts, the First Wolf hunts beside him: it breaks out of his back, runs down one raider after the other, throws them through the air, and goes up in lights when the rage is spent. */
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), cl = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x)), rnd = (a: number, b: number) => a + (b - a) * Math.random()
+const GREEN: [number, number, number] = [.12, 1, .52], VIOLET: [number, number, number] = [.5, .3, 1]
+export class Totem {
+  private was = false; private does: 'run' | 'leap' | 'wait' = 'wait'; private t = 0; private prey: Fighter | null = null; private hit = false; private v = 0; private age = 0; private had = new Map<Fighter, number>(); /** thrown by it */ taken = 0
+  constructor(readonly ctx: Ctx, readonly X: SpiritApi, readonly F: FightApi, readonly ear: EarApi, readonly war: { raging: number }) {}
+  private floor(x: number, z: number) { return Math.max(this.ctx.world.height(x, z), this.ctx.world.water(x, z) ?? -99) }
+  /** the next one: near the wolf, and not the one he has before him */ private next() { const P = this.ctx.visitor.position, o = this.X.wolf!.orc.at; let b: Fighter | null = null, m = 1e9; for (const f of this.F.list) { if (f.side !== 1 || !f.alive || ['held', 'tossed', 'calm', 'fly'].includes(f.state)) continue; const d = Math.hypot(f.x - o.x, f.z - o.z), e = Math.hypot(f.x - P.x, f.z - P.z); if (e > 22 || this.ctx.time - (this.had.get(f) ?? -9) < 1.6) continue; const s = d + (e < 2.6 ? 5 : 0); if (s < m) { m = s; b = f } } return b }
+  stop() { if (this.was && this.X.wolf) { this.X.wolf.goal = 0; this.X.wolf.rate = 2 } this.was = false; this.prey = null; this.had.clear() }
+  update(dt: number, allowed: boolean) {
+    const g = this.X.wolf; if (!g || dt <= 0) return; const on = allowed && this.war.raging > 0, o = g.orc, v = this.ctx.visitor, P = v.position
+    if (on !== this.was) { this.was = on; if (on) { const s = Math.sin(v.turn), c = Math.cos(v.turn), x = P.x + s * .9 - c * .7, z = P.z + c * .9 + s * .7; this.age = 0; o.size = 2.35; o.put(x, z, v.turn); o.at.y = this.floor(x, z); o.look = null; g.hidden = false; g.way = null; g.idle = 'idle'; g.k = 0; g.goal = 1; g.rate = 2.6; g.grow = 0; g.bright = 2.4; o.play('leap', { fade: 0, pace: 1.1, from: .5 }); this.does = 'leap'; this.hit = true; this.t = .55; this.v = 7; this.prey = null; this.taken = 0; this.ear.play('spirit_howl', { at: o.head as never, gain: 4, rate: 1.22, far: 14 }); this.X.mote(V(P.x, P.y + 1.3, P.z), V(-s * 1.6, 1.2, -c * 1.6), { n: 170, round: .5, spread: 2.6, life: 1.5, size: .008, colour: GREEN, bright: 9 }) }
+      else { g.goal = 0; g.rate = 1.6; this.ear.play('spirit_breath', { at: o.head as never, gain: 3, far: 8 }); this.X.mote(V(o.at.x, o.at.y + 1.6, o.at.z), V(0, 1, 0), { n: 220, round: 1.1, spread: 1.6, life: 2.4, size: .007, colour: GREEN, bright: 8 }); setTimeout(() => { if (!this.was) o.size = 3.7 }, 2500) } }
+    if (!on) return; this.age += dt; this.t -= dt; g.grow = Math.min(1.2, g.grow + dt * 3.2)
+    if (!this.prey || !this.prey.alive || this.prey.state === 'tossed' || this.prey.state === 'held') { if (this.does !== 'leap') this.prey = this.next() }
+    const f = this.prey; let to: { x: number; z: number }, want = 8.6; if (f) to = f; else { /* nobody left: round him, at his side */ const a = this.ctx.time * .9; to = { x: P.x + Math.cos(a) * 4.2, z: P.z + Math.sin(a) * 4.2 }; want = 4.2 }
+    const dx = to.x - o.at.x, dz = to.z - o.at.z, d = Math.hypot(dx, dz)
+    if (this.does === 'leap') { this.v += ((this.hit ? 5 : 9.5) - this.v) * Math.min(1, dt * 5); if (f && !this.hit) { o.turn = wrap(o.turn + cl(wrap(Math.atan2(-dx, -dz) - o.turn), -7 * dt, 7 * dt)); if (d < 1.7 + (f.orc.kind.thick > 1.3 ? .8 : 0)) this.strike(f) } if (this.t <= 0) { this.does = 'run'; o.play('gallop', { fade: .16, pace: 1 }); this.prey = this.next() } }
+    else { const off = wrap(Math.atan2(-dx, -dz) - o.turn); o.turn = wrap(o.turn + cl(off, -4.6 * dt, 4.6 * dt)); this.v += (want * cl(1.25 - Math.abs(off) * .5, .35) - this.v) * Math.min(1, dt * 4); const clip = this.v > 5.6 ? 'gallop' : 'trot'; if (o.clip.name !== clip) o.play(clip, { fade: .22 }); o.pace = cl(this.v / ((o.clip.speed || 6) * 1.7), .6, 1.35); if (f && d < 4.6 && Math.abs(off) < .5) { this.does = 'leap'; this.hit = false; this.t = .85; o.play('leap', { fade: .10, pace: 1.35, from: .38 }); this.ear.play('spirit_breath', { at: o.head as never, gain: 2, rate: 1.4, far: 6 }) } }
+    o.at.x -= Math.sin(o.turn) * this.v * dt; o.at.z -= Math.cos(o.turn) * this.v * dt; const y = this.floor(o.at.x, o.at.z); o.at.y += (y - o.at.y) * Math.min(1, dt * 12)
+    for (let i = 0; i < 3; i++) if (Math.random() < dt * 60) this.X.mote(V(o.at.x + rnd(-.4, .4), o.at.y + rnd(.3, 2.2), o.at.z + rnd(-.4, .4)), V(0, .3, 0), { life: 1.1, size: .007, colour: Math.random() < .75 ? GREEN : VIOLET, bright: 8, spread: .4 })
+  }
+  private strike(f: Fighter) { this.hit = true; this.t = Math.min(this.t, .45); this.had.set(f, this.ctx.time); const o = this.X.wolf!.orc, way = V(-Math.sin(o.turn), .12, -Math.cos(o.turn)), at = f.orc.bone('Spine2').at.clone(); this.F.gore(at, way, V(0, 1, 0), 1.6); this.ear.play('w_bite', { at: at as never, gain: 3 }); this.ear.play('bone_crack', { at: at as never, gain: 0 }); this.F.jar(.30); this.X.mote(at, way.clone().multiplyScalar(3).setY(1.4), { n: 90, round: .3, spread: 2.4, life: 1.1, size: .008, colour: GREEN, bright: 9 })
+    if (f.orc.kind.thick < 1.4 && !f.look.hard && !f.orc.kind.wild) { f.hp = Math.min(f.hp - 60, 20); f.toss(V(way.x * 7.5, 5.2, way.z * 7.5), rnd(-6, 6)); this.taken++ } else f.take({ at, way, out: V(0, 1, 0), power: 2.4, damage: f.orc.kind.wild ? 90 : 40, kind: 'axe', part: 'body', bone: 'Spine2', by: null }) }
+}

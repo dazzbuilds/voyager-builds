@@ -1,0 +1,12 @@
+// node scripts/spot.mjs <out folder> "<query>" <page script.js> [w h]: opens the game with the clock in our hands and runs the script inside the page. It has:
+//   go(seconds, each?) steps 1/60; put(x, z, turn, pitch); way(x0,z0,x1,z1,speed,{turn,pitch}) walks him; shot(name); S(name) = api of a system; nap(ms); say(...)
+import fs from 'node:fs'; import path from 'node:path'; import { open, HOME } from './lib.mjs'
+const [out, query, file, W = 1600, H = 900] = process.argv.slice(2), dir = path.resolve(HOME, out); fs.mkdirSync(dir, { recursive: true })
+const a = await open('manual&living=mind&step=0&' + query, [+W, +H]); if (a.broken) { console.log([...a.log].join('\n').slice(0, 5000)); await a.close(); process.exit(1) } console.log('loaded', Math.round(a.startMs / 1000), 's')
+await a.page.exposeFunction('keep', (n, d) => { fs.writeFileSync(path.join(dir, n + '.jpg'), Buffer.from(d.split(',')[1], 'base64')) }); await a.page.exposeFunction('tell', s => console.log(s))
+try { await a.page.evaluate(async src => { const nap = t => new Promise(r => setTimeout(r, t)), c = walk.ctx, v = c.visitor, S = n => walk.systems.get(n)?.api, say = (...q) => tell(q.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' ')); for (let i = 0; i < 100 && !window.animals?.ready; i++) await nap(100)
+  const go = async (s, each) => { const n = Math.round(s * 60); for (let i = 0; i < n; i++) { each?.(i / 60, i); walk.step(1 / 60); if (i % 20 === 19) await nap(1) } }, W = S('walk'), put = (x, z, turn, pitch = 0) => { v.driven = false; W.place(x, z, turn, pitch) }
+  const way = async (x0, z0, x1, z1, sp, o = {}) => { const L = Math.hypot(x1 - x0, z1 - z0), T = L / sp, turn = o.turn ?? Math.atan2(-(x1 - x0), -(z1 - z0)); v.driven = true; await go(T, t => { const k = Math.min(1, t / T); v.position.x = x0 + (x1 - x0) * k; v.position.z = z0 + (z1 - z0) * k; v.turn = turn; v.pitch = typeof o.pitch === 'function' ? o.pitch(t) : o.pitch ?? 0; v.speed = sp; o.each?.(t) }) }
+  const shot = async name => { walk.step(1 / 60); const url = c.renderer.domElement.toDataURL('image/jpeg', .92); await keep(name, url) }
+  await new Function('go', 'put', 'way', 'shot', 'S', 'nap', 'say', 'c', 'v', 'walk', 'return (async()=>{' + src + '})()')(go, put, way, shot, S, nap, say, c, v, walk) }, fs.readFileSync(file, 'utf8')) } catch (e) { console.log('SCRIPT', e.message.slice(0, 1500)) }
+console.log(a.log.size ? 'PROBLEMS\n' + [...a.log].slice(0, 6).join('\n').slice(0, 5000) : 'no errors'); await a.close(); process.exit(0)

@@ -1,0 +1,18 @@
+import type { Ctx } from '../core/types'
+/* Owner W16. Phones take the graphics card away from a page that lies in the background, or throw the page out when memory is short. Then the walk opens again at the same place, and the last picture stands there until the forest is back. Everything stays in this tab (sessionStorage), nothing is sent. */
+interface Kept { x: number; z: number; turn: number; pitch: number; at: number; shot?: string; step: number; /** how often in a row this happened */ times: number }
+const KEY = 'hellcreek-back', root = document.documentElement
+const read = (): Kept | null => { try { return JSON.parse(sessionStorage.getItem(KEY) ?? 'null') } catch { return null } }, write = (k: Kept) => { try { sessionStorage.setItem(KEY, JSON.stringify(k)) } catch { try { sessionStorage.setItem(KEY, JSON.stringify({ ...k, shot: undefined })) } catch { /* private window */ } } }
+const line = (t: string) => { let l = document.getElementById('load'); if (!l) { l = document.createElement('div'); l.id = 'load'; document.body.append(l) } l.textContent = t; l.style.opacity = '1'; return l }
+/** at the start: were we here a moment ago? Puts the old place into the address (only in this page) and shows the last picture. Returns by how many rows the setting should begin lower */
+export function comeback(query: URLSearchParams): number { const k = read(); if (!k || Date.now() - k.at > 20 * 60e3 || query.has('at') || query.has('manual')) return 0; if (!(k as any).gone) return 0; query.set('at', [k.x, k.z, k.turn, k.pitch].map(v => v.toFixed(3)).join(',')); query.set('back', '1')
+  const s = document.getElementById('still'); if (s && k.shot) s.innerHTML = `<img src="${k.shot}" alt="" style="height:100%;width:100%;object-fit:cover">`; return Math.min(3, k.times) }
+export function keep(ctx: Ctx, draw: () => void) { const R = ctx.renderer, el = R.domElement, v = ctx.visitor, before = read(), times = before && (before as any).gone && Date.now() - before.at < 5 * 60e3 ? before.times : 0; let shot: string | undefined, lost = false, calm = 0
+  const save = (gone: boolean, n = times) => write({ x: v.position.x, z: v.position.z, turn: v.turn, pitch: v.pitch, at: Date.now(), shot, step: ctx.quality.step, times: n, gone } as Kept)
+  // a small picture of this moment, taken right after drawing (the page keeps no picture otherwise)
+  const picture = () => { if (lost) return; try { draw(); const h = 900, w = Math.max(1, Math.round(h * el.width / Math.max(1, el.height))), c = document.createElement('canvas'); c.width = Math.min(w, 1200); c.height = Math.round(c.width / w * h); c.getContext('2d')!.drawImage(el, 0, 0, c.width, c.height); shot = c.toDataURL('image/jpeg', .72) } catch { shot = undefined } }
+  // put away: from here on the page may end without a word
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { picture(); save(true) } else if (!lost) save(false, 0) }); addEventListener('pagehide', () => save(true))
+  el.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; save(true, times + 1); R.setAnimationLoop(null); if (times >= 2) { line('This device has too little memory for the forest right now. Tap to try again.'); addEventListener('pointerup', () => location.reload(), { once: true }); return }
+    line('One moment, the forest comes back'); const again = () => document.hidden ? document.addEventListener('visibilitychange', again, { once: true }) : setTimeout(() => location.reload(), 350); again() })
+  root.classList.toggle('back', times > 0); return { /** once per picture */ tick(dt: number) { if (times && (calm += dt) > 120) { calm = -1e9; save(false, 0) } } } }

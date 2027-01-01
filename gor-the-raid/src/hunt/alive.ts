@@ -1,0 +1,51 @@
+import * as THREE from 'three'
+import type { Sample } from '../animals/live/body'
+// @ts-ignore Astra's files, unchanged
+import { adjust, chain, pivot, point, read, rot } from '../animals/live/contact/space.mjs'
+import SUE from '../animals/live/sue.json'
+/* What the Tyrannosaurus does besides walking: his solver sets the feet, this bends the body over them. A long neck and tail with weight: the head snaps at somebody and is back again, shakes what it holds, the whole trunk gives way where an axe goes in, the tail whips and drags after every turn, and when he roars he braces, sinks and trembles.
+   No clip and no key frame: aims and springs. Turns are about each joint in its own place, so nothing comes apart. Angles in radians, his own axes: turn to the left +, up +. */
+const N = (SUE as unknown as { names: string[] }).names, J = (SUE as unknown as { joint: Record<string, number[]> }).joint, at = (n: string) => N.indexOf(n)
+const LEG = /^(pelvis|femur|tibia|mt|foot|toe|belly)/, FRONT = N.map((n, i) => /^(d\d|n\d|head|jaw|eye|scap|hum|fore|mc|hand|chest)/.test(n) ? i : -1).filter(i => i >= 0), FROM: Record<string, number[]> = {}
+const trunk = ['d1', 'd2', 'd3', 'd4'], neck = ['n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'head'], tail = ['t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8']
+{ const order = [...trunk, ...neck]; order.forEach((n, k) => { const later = order.slice(k).map(at); FROM[n] = k < 4 ? FRONT.filter(i => { const m = N[i]; if (/^d\d/.test(m)) return +m[1] >= k + 1; return true }).filter(i => k < 3 || !/belly/.test(N[i])) : FRONT.filter(i => later.includes(i) || /^(jaw|eye)/.test(N[i])) }); tail.forEach((n, k) => { FROM[n] = tail.slice(k).map(at) }) }
+const HEAD = at('head'), JAW = at('jaw'), cl = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ease = (x: number) => { x = cl(x); return x * x * (3 - 2 * x) }
+class Spring { x = 0; v = 0; constructor(public k: number, public c: number) {} step(to: number, dt: number) { for (let left = dt; left > 0; left -= .008) { const h = Math.min(.008, left); this.v += ((to - this.x) * this.k - this.v * this.c) * h; this.x += this.v * h } return this.x } }
+/** a snap of the jaws: back and up, down on him, shut, home */ interface Bite { t: number; to: () => THREE.Vector3; hold: boolean; shut: boolean; speed: number }
+export class Alive {
+  private yaw = new Spring(60, 11); private up = new Spring(70, 12); private roll = new Spring(60, 10); private dip = new Spring(90, 13); private side = new Spring(90, 12); private whip = tail.map((_, i) => new Spring(55 - 4 * i, 7.5 - .45 * i)); private lift = tail.map((_, i) => new Spring(60 - 4 * i, 8 - .45 * i)); private jaw = new Spring(420, 34); private was = 0; private spin = 0; private vel = new Spring(20, 8); private acc = 0; private v0 = 0; private t = 0
+  bite_: Bite | null = null; /** 0..1 shakes what it has in its jaws */ shake = 0; /** 0..1 braced, roaring */ roar = 0; private roars = 0; /** -1..1 the tail swings round to that side */ swing = 0; /** anger: breath, tremble, small movements of the head */ fury = .3; /** the jaw, degrees more than the solver opens it */ gape = 0; /** the front of the upper jaw, world */ readonly mouth = new THREE.Vector3; /** where the lower and the upper row meet: what he holds hangs there */ readonly grip = new THREE.Vector3; /** called when the teeth come together */ snap: ((at: THREE.Vector3) => void) | null = null; /** where his head would like to look, world, or null */ look: THREE.Vector3 | null = null; private aim = [0, 0]
+  /** something hits him: way = where the blow goes, world; k ~1 axe, 2 heavy; part as in beast.ts */ struck(way: THREE.Vector3, turn: number, k: number, part: string) { const c = Math.cos(turn), s = Math.sin(turn), x = way.x * c - way.z * s; this.side.v += -x * 3.2 * k; this.roll.v += x * 2.4 * k; this.dip.v += (way.y < -.2 ? -2.5 : 1.3) * k; if (/head|neck/.test(part)) { this.yaw.v += -x * 9 * k; this.up.v += 5 * k } else { this.yaw.v += x * 3.4 * k; this.up.v += 3 * k } for (let i = 0; i < 8; i++) this.whip[i].v += x * (1.2 + .5 * i) * k; this.jaw.v += 260 * k }
+  bite(to: () => THREE.Vector3, hold = false, speed = 1) { this.bite_ = { t: 0, to, hold, shut: false, speed } } get biting() { return !!this.bite_ }
+  letGo() { if (this.bite_) this.bite_.hold = false; this.shake = 0 }
+  /** the solver's body of this moment -> the bones that are shown */
+  over(s: Sample, dt: number): { bones: Float32Array; shape: number[] } { const m = s.bones.slice(), shape = [...s.shape], turn = s.turn; this.t += dt; const T = this.t; dt = Math.min(dt, .1)
+    if (dt > 0) { const w = Math.atan2(Math.sin(turn - this.was), Math.cos(turn - this.was)) / dt; this.was = turn; this.spin += (cl(w, -2, 2) - this.spin) * Math.min(1, dt * 7); const a = (s.speed - this.v0) / dt; this.v0 = s.speed; this.acc += (cl(a, -9, 9) - this.acc) * Math.min(1, dt * 6) }
+    this.roars += (this.roar - this.roars) * Math.min(1, dt * (this.roar > this.roars ? 5 : 3)); const R = this.roars, F = this.fury, still = 1 - cl(s.speed / 2)
+    // ---- where the head is wanted
+    const at3 = (i: number, p: number[]) => point(read(m, i), p) as number[], tip = at3(HEAD, [0, 5.002, 3.19]), neck0 = at3(at('n1'), J.n1), world = (p: number[]) => [p[0], p[2], -p[1]], own = (v: THREE.Vector3) => [v.x, -v.z, v.y]
+    const goal = this.bite_ ? own(this.bite_.to()) : this.look ? own(this.look) : null; let gy = 0, gu = 0, reach = 0, open = this.gape
+    const angles = (p: number[], q: number[]) => { const dx = q[0] - p[0], dy = q[1] - p[1], c = Math.cos(turn), n = Math.sin(turn), f = -n * dx + c * dy, r = c * dx + n * dy; return [Math.atan2(-r, f), Math.atan2(q[2] - p[2], Math.hypot(f, r)), Math.hypot(f, r)] }
+    if (goal) { const [y1, u1, d1] = angles(neck0, goal), [y0, u0] = angles(neck0, tip); gy = cl(Math.atan2(Math.sin(y1 - y0), Math.cos(y1 - y0)), -1.5, 1.5); gu = cl(u1 - u0, -1.1, .7); reach = d1 }
+    let pitch = 0, lunge = 0, fast = 1; const B = this.bite_
+    if (B) { B.t += dt * B.speed; const t = B.t, back = ease(t / .34) * (1 - ease((t - .34) / .10)), go = ease((t - .30) / .15), home = B.hold ? 0 : ease((t - .72) / .55); gy *= .35 * ease(t / .3) + .75 * go; gu = gu * (go * 1.05) * (1 - home) + back * .55; gy *= 1 - home; pitch = back * .18 - go * (1 - home) * .20; lunge = (go * (1 - home) - .35 * back) * cl(reach - 2.0, 0, 1.7); open = t < .47 ? 46 * ease(t / .30) : 46 * (1 - ease((t - .45) / .06)); fast = 3.6
+      if (!B.shut && t > .50) { B.shut = true; this.jaw.v = -500; const q = world(at3(HEAD, [0, 4.8, 3.05])); this.grip.set(q[0], q[1], q[2]); this.snap?.(this.grip) } if (B.hold && t > .5) { open = 13; gu = .32 + .10 * Math.sin(T * 5) ; gy = 0; fast = 1.6 } if (t > 1.3 && !B.hold) this.bite_ = null }
+    else if (goal) { gy = cl(gy, -.9, .9) * .8; gu = cl(gu, -.5, .4) * .7 } else { gy = .22 * Math.sin(T * .53) * still + .10 * Math.sin(T * 1.31 + 1) * F; gu = .07 * Math.sin(T * .71 + 2) }
+    this.aim[0] += (gy - this.aim[0]) * Math.min(1, dt * 7 * fast); this.aim[1] += (gu - this.aim[1]) * Math.min(1, dt * 7 * fast)
+    const K = B ? 5 : 1; this.yaw.k = 60 * K; this.yaw.c = 11 * Math.sqrt(K); this.up.k = 70 * K; this.up.c = 12 * Math.sqrt(K)
+    const sh = this.shake, wob = sh * Math.sin(T * 17), yaw = this.yaw.step(this.aim[0] + wob * .42, dt), up = this.up.step(this.aim[1] + sh * .12 * Math.sin(T * 23 + 1), dt), roll = this.roll.step(sh * .34 * Math.sin(T * 17 + .9) + this.spin * -.10, dt), breath = Math.sin(T * (1.5 + 2.2 * F)) * (.010 + .012 * F), side = this.side.step(this.spin * .10 + wob * .06, dt)
+    // speed picked up: he leans into it, braked: he rears; roaring: down in front, neck out
+    const dip = this.dip.step(-pitch - this.acc * .022 * cl(s.speed + 1, 0, 1) + breath - R * .20 + .012 * R * Math.sin(T * 47), dt)
+    // ---- the trunk about the hips, then neck and head joint by joint
+    const turnAt = (n: string, p: number, h: number, r: number) => { if (Math.abs(p) + Math.abs(h) + Math.abs(r) < 1e-5) return; const i = at(n), [q] = chain([rot(0, turn), [0, 0, 0]], chain([rot(p, h, r), [0, 0, 0]], [rot(0, -turn), [0, 0, 0]])); adjust(m, FROM[n], pivot(q, at3(i, J[n]))) }
+    for (const n of trunk) turnAt(n, dip * .27, side * .25 + yaw * .06, roll * .10)
+    const tremble = R * .010 + sh * .004 + F * .0012; neck.forEach((n, k) => { const w = [.16, .15, .14, .13, .12, .10, .14][k], j = tremble * Math.sin(T * (51 + 7 * k) + k); turnAt(n, up * w + R * (k < 3 ? -.05 : k > 4 ? .11 : .02) + j, yaw * .76 * w + j * .6, roll * w * .8) })
+    if (lunge) { const f = [-Math.sin(turn), Math.cos(turn)]; for (const i of FRONT) { const k = /^d(\d)/.exec(N[i]), w = k ? .12 * +k[1] : 1; m[i * 12 + 3] += f[0] * lunge * w * .55; m[i * 12 + 7] += f[1] * lunge * w * .55 } }
+    // ---- the tail: every joint drags after the one before
+    const W = this.swing; let carry = -this.spin * .16 - side * .25 - yaw * .10 * (B ? 1 : .4); tail.forEach((n, k) => { const wave = (.016 + .035 * F * still + .05 * R) * Math.sin(T * (1.25 + 1.6 * F) - k * .55) * (.6 + .22 * k), h = this.whip[k].step(carry * .55 + wave + W * (.07 + .035 * k), dt), p = this.lift[k].step(-dip * .30 + .010 * Math.sin(T * 1.9 - k * .5) + (k > 3 ? .02 : 0) * F + this.acc * .006, dt); carry = carry * .82 + this.whip[k].x * .25; turnAt(n, -p, h, W * .03) })
+    // ---- the jaw
+    const j = Math.max(-2, this.jaw.step(Math.max(open, R * 34 + R * 3 * Math.sin(T * 31)), dt)); { const now = s.gape || 0, more = cl(j - Math.max(0, now - 2), -now, 48); if (Math.abs(more) > .2) { const [q] = chain([rot(0, 0), [0, 0, 0]], [rot(0), [0, 0, 0]]); void q; const H = read(m, HEAD), ax = [H[0][0][0], H[0][1][0], H[0][2][0]], a = -more * Math.PI / 180, c = Math.cos(a), n = Math.sin(a), l = Math.hypot(ax[0], ax[1], ax[2]) || 1, [x, y, z] = ax.map(v => v / l), o = 1 - c, M = [[c + x * x * o, x * y * o - z * n, x * z * o + y * n], [y * x * o + z * n, c + y * y * o, y * z * o - x * n], [z * x * o - y * n, z * y * o + x * n, c + z * z * o]]; adjust(m, [JAW], pivot(M, at3(JAW, J.jaw))) } }
+    { const q = world(at3(HEAD, [0, 5.0, 3.19])); this.mouth.set(q[0], q[1], q[2]); const g = world(at3(HEAD, [0, 4.75, 3.02])); this.grip.set(g[0], g[1], g[2]) }
+    return { bones: m, shape } }
+}
+void LEG

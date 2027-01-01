@@ -2,7 +2,7 @@
 
 **The code is open source.** The programs in this repository (`.js`, `.mjs`, `.ts`, `.mts`, `.html`, `.py`, `.sh` and their settings) are under the [MIT licence](LICENSE): use them, change them, sell what you make with them, and keep the copyright notice.
 
-**The art is not.** Characters, 3D models (also where one is written into a code file, as in `gor-the-raid/src/small/bodies.ts`), pictures, textures, voices, sounds and music are not under the MIT licence, neither here nor in the data archives of the releases. All rights to what was made for these games stay with dazzbuilds. To build your own game with the code, put your own art in.
+**The art is not.** Characters, 3D models (also where one is written into a code file, as in `gor-the-raid/src/small/bodies.ts`), pictures, textures, voices, sounds and music are not under the MIT licence, neither here (every `.webp`: the `docs` folders, `gor-the-raid/src/air`, `gor-the-raid/src/ground`) nor in the data archives of the releases. All rights to what was made for these games stay with dazzbuilds. To build your own game with the code, put your own art in.
 
 **Work by others keeps its own licence:**
 

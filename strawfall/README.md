@@ -6,6 +6,8 @@ Strawfall is a first-person slingshot game in the browser. You are Tuft, a small
 
 It is an original game: its own name, birds, village, story, lines, sounds and music.
 
+**[Play it](https://dazzbuilds.github.io/voyager-builds/strawfall/)**: a computer with a mouse and a keyboard, in Chrome. About 60 MB are loaded on the first visit.
+
 ![Osgood the owl says: Ah. The pedestrian.](docs/owl.webp)
 ![A flight across the village, seen through the bird's eyes](docs/flight.webp)
 ![The snow slide](docs/snow.webp)

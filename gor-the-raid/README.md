@@ -34,12 +34,14 @@ Press **H** in the game at any time for the full guide.
 
 The three orc models were generated in Voyager from reference pictures. Further characters, voices, sound effects and music were generated there for this game too. Everything else is code: three.js, WebGL 2, TypeScript, no game engine. All sources are in [CREDITS.md](CREDITS.md).
 
-## Run it yourself
+## The code
 
-Node 22 or newer, and the GitHub CLI signed in for the data.
+The code is here to read. The game's models, textures, motion and sound are **not** in this repository: some of them may be used inside a game but not passed on as files. Without them the code builds, but the game has nothing to show, so to play it, use the link above.
+
+With the data archive at hand (Node 22 or newer):
 
     npm install
-    npm run data      # models, textures, sound: 543 MB into public/
+    npm run data -- <path to gor-the-raid-data.zip>   # unpacks it into public/
     npm run dev       # http://127.0.0.1:5210
     npm run build     # finished game in dist/
     npm run play      # serves dist/ and opens it

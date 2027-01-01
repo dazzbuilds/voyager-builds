@@ -12,5 +12,5 @@ Games made with [Voyager](https://x.com/startvoyager), one folder each.
 ## Adding a game
 
 1. A folder of its own with a `README.md` (what it is, how to play, how to run, what came from Voyager), a `CREDITS.md` and two to four pictures in `docs/`.
-2. Code goes into the repository. Heavy data (models, textures, sound) goes as a zip to a release named `<folder>-v1`, and `scripts/data.sh` in the folder fetches it. That keeps a clone small however many games there are.
+2. Code goes into the repository. Heavy data (models, textures, sound) goes as a zip to a release named `<folder>-v1`, and `scripts/data.sh` in the folder fetches it. Only files that may be passed on: what may be used in a game but not handed out (Mixamo motions, for example) stays out. That keeps a clone small however many games there are.
 3. One line in the table above.

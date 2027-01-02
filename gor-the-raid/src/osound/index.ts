@@ -4,6 +4,7 @@ import { lean } from '../core/late'
 import { WINTER, LAKE } from '../winter/land'
 import { air } from '../sound/mixer'
 import { endOf } from '../sound/limit'
+import { SETTINGS, onSettings } from '../core/settings'
 import type { SoundApi } from '../sound/api'
 import type { FireApi } from '../fire'
 import type { WalkApi } from '../walk/api'
@@ -12,6 +13,7 @@ import type { VisitorStep } from '../walk/api'
    It uses the AudioContext of sound/ (there after the first touch) and its end limiter; the mute button of sound/ counts here too. Without the context or a file everything stays silent, lines still take their time.
    Levels below are GUESS (set by numbers, nobody has listened yet). */
 declare module '../core/types' { interface EventMap {
+  /** the line being spoken was broken off and no more are waiting: the subtitle goes */ lineend: null
   /** an orc begins a spoken line */ line: { name: string; who: string; text: string; seconds: number }
   /** the foot of an orc (not the player) */ orcstep: { x: number; y: number; z: number; speed: number; ice: boolean; weight: number }
 } }
@@ -21,6 +23,7 @@ export interface EarApi {
   play(name: string, o?: { at?: At; gain?: number /* dB, 0 = natural */; rate?: number; delay?: number /* s */; far?: number /* metres of full loudness, default 2 */ }): void
   /** a spoken line; seconds it lasts (also when the sound is off). Emits 'line' when it begins. Lines never overlap: a new one waits, unless now = true, which cuts the running one off */
   say(name: string, at?: At, now?: boolean): number
+  /** the line being spoken ends, the waiting ones are forgotten and the subtitle goes (a part changes) */ endLines(): void
   /** a loop with a level 0..1 (glides .6 s; 0 = off) */ loop(name: string, level: number, at?: At): void
   /** cross-fades in `fade` seconds to this piece or to silence (null). once = plays to its end and stops */ music(name: string | null, fade?: number, gain?: number, once?: boolean): void
   /** 0..1 everything else steps back; glides */ hush(k: number, seconds?: number): void
@@ -68,7 +71,7 @@ const MIX: [RegExp, number][] = [
   [/^arrow_pass/, -7],
   [/^bone_crack/, -1],
   [/^enemy_horn/, -4],
-  [/^fist_swing/, -14],
+  [/^fist_swing/, -15],
   [/^snow_crust/, -7],
   [/^snow_throw/, -7],
   [/^sting_kill/, -4],
@@ -99,8 +102,8 @@ const MIX: [RegExp, number][] = [
   [/^e_die/, -5],
   [/^parry/, -3],
   [/^kick/, -2],
-  [/^v_/, 2], [/^g_eat/, -10], [/^g_/, -6], [/^o_grunt/, -6], [/^o_/, -2], [/^step_orc/, -3], [/^step_ice/, -6], [/^step_/, -10], [/^cloth/, -16], [/^wolfwind/, -16], [/^water_/, -4], [/^ice_ping/, -6], [/^ice_(crack|break)/, -2], [/^(horn|beast|body_fall)/, -2], [/^rex_(roar|step)/, 0], [/^rex_growl/, -4],
-  [/^(anvil|gate)/, -6], [/^(chop|spear)/, -8], [/^meat/, -12], [/^m_/, 0]]
+  [/^v_/, 2], [/^g_eat/, -10], [/^g_breath_spent/, -15], [/^g_/, -6], [/^o_grunt/, -6], [/^o_/, -2], [/^step_orc/, -3], [/^step_ice/, -6], [/^step_/, -10], [/^cloth/, -16], [/^wolfwind/, -16], [/^water_/, -4], [/^ice_ping/, -6], [/^ice_(crack|break)/, -2], [/^(horn|beast|body_fall)/, -2], [/^rex_(roar|step)/, 0], [/^rex_growl/, -4],
+  [/^(anvil|gate)/, -6], [/^(chop|spear)/, -8], [/^meat/, -12], [/^war_drums/, -12], [/^m_/, 0]]
 /** loops are set to this loudness (rms, dBFS) at level 1, whatever the file came with */
 const LOOPS: [RegExp, number][] = [
   [/^ember_loop/, -32], [/^aurora_loop/, -33], [/^deep_loop/, -25], [/^still_loop/, -27], [/^troll_snore/, -23],
@@ -112,12 +115,12 @@ const LOOPS: [RegExp, number][] = [
   [/^wind_ride_loop/, -23],
   [/^crowd_fight/, -27],
   [/^fire_burn/, -22],
-  [/^g_breath_rage/, -26],
+  [/^g_breath_rage/, -33],
   [/^g_breath_spent/, -28],
-  [/^heartbeat_rage/, -22],
+  [/^heartbeat_rage/, -29],
   [/^push_snow/, -25],
   [/^war_drums/, -24],
-  [/^wind_calm/, -30], [/^wind_storm/, -27], [/^fire_big/, -22], [/^fire_small/, -27], [/^crowd_yard/, -30], [/^crowd_feast/, -21], [/^g_breath_cold/, -44], [/^g_breath_run/, -28], [/^g_breath_scared/, -30], [/^heartbeat/, -24], [/^sled/, -26], [/./, -24]]
+  [/^wind_calm/, -30], [/^wind_storm/, -27], [/^fire_big/, -22], [/^fire_small/, -27], [/^crowd_yard/, -30], [/^crowd_feast/, -30], [/^g_breath_cold/, -44], [/^g_breath_run/, -28], [/^g_breath_scared/, -30], [/^heartbeat/, -24], [/^sled/, -31], [/./, -24]]
 const db = (d: number) => 10 ** (d / 20), cl = (x: number, a = 0, b = 1) => x < a ? a : x > b ? b : x, find = (t: [RegExp, number][], n: string) => t.find(q => q[0].test(n))?.[1] ?? 0
 const inHouse = (p: { x: number; z: number }) => p.x > -28.55 && p.x < -19.45 && p.z > 21 && p.z < 26.6
 const onIce = (x: number, y: number, z: number) => WINTER && x > LAKE.x0 && x < LAKE.x1 && z > LAKE.z0 && z < LAKE.z1 && Math.abs(y - LAKE.ice) < .12
@@ -147,10 +150,12 @@ export const create: CreateSystem = async ctx => {
     return p
   }
   const groups = new Map<string, string[]>(), last = new Map<string, string>()
-  /** the file meant by a name: itself, or one of name_1..n */
+  /** many files carry _loop in their name and are asked for without it (audit 5: all of these were silent) */
+  const looped = (name: string) => !files[name] && files[name + '_loop'] ? name + '_loop' : name
+  /** the file meant by a name: itself, or one of name_1..n, or name_loop */
   function pick(name: string): string | null {
     if (files[name]) return name; let g = groups.get(name); if (!g) { const re = new RegExp(`^${name}_\\d+$`); groups.set(name, g = Object.keys(files).filter(k => re.test(k))) }
-    if (!g.length) { miss(name); return null }
+    if (!g.length) { const l = looped(name); if (l !== name) return l; miss(name); return null }
     const not = last.get(name), c = g.length > 1 ? g.filter(k => k !== not) : g, n = c[Math.floor(Math.random() * c.length)]; last.set(name, n); return n
   }
   // ---- the graph
@@ -205,10 +210,11 @@ export const create: CreateSystem = async ctx => {
     const before = queue[queue.length - 1], free = before ? before.start + before.dur + .25 : line ? line.end + .25 : t
     const l = { name: n, at, start: Math.max(t, free), dur }; if (l.start <= t) speak(l); else queue.push(l); return dur
   }
+  function endLines() { queue.length = 0; if (line?.shot) cut(line.shot, .12); line = null; ctx.events.emit('lineend', null) }
   // ---- loops
   const loops = new Map<string, Loop>()
   function loopAs(key: string, name: string, level: number, at?: At, far = 2, lp = 15000) {
-    let L = loops.get(key); if (!L) { if (level <= 0) return; if (!files[name]) { miss(name); return } loops.set(key, L = { name, level: 0, at, lp, far, src: null, g: null, low: null, pan: null, rms: 0, set: -1, quiet: 0 }) }
+    let L = loops.get(key); if (!L) { if (level <= 0) return; name = looped(name); if (!files[name]) { miss(name); return } loops.set(key, L = { name, level: 0, at, lp, far, src: null, g: null, low: null, pan: null, rms: 0, set: -1, quiet: 0 }) }
     L.level = cl(level); L.at = at; L.lp = lp; L.far = far
   }
   function turn(key: string, L: Loop) {
@@ -238,6 +244,7 @@ export const create: CreateSystem = async ctx => {
     })
   }
   function music(name: string | null, fade = 3, gain = 0, once = false) {
+    if (name) name = looped(name)
     if (name && !files[name]) { miss(name); name = null }
     const level = name ? db(find(MIX, name) + gain) : 0
     if (tune && tune.name === name) { tune.level = level; tune.once = once; if (tune.g && G) { const g = tune.g.gain, now = G.ac.currentTime; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(level, now + Math.max(.02, fade)); tune.src!.loop = !once && !!files[name!].loop } return }
@@ -248,8 +255,11 @@ export const create: CreateSystem = async ctx => {
     k = cl(k); if (k === hushK) return; hushK = k; sound?.mixer?.under(k, seconds)
     if (G) { const g = G.world.gain, now = G.ac.currentTime; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime((1 - .8 * k) * BASE, now + Math.max(.02, seconds)) }
   }
+  /** the loudness set in the guide, on the one end of everything that sounds (the same ear as in sound/ and music/) */
+  const loudness = (ac: BaseAudioContext) => { const g = (endOf(ac) as GainNode).gain; g.cancelScheduledValues(ac.currentTime); g.setTargetAtTime((SETTINGS.volume / 100) ** 2, ac.currentTime, .03) }
+  onSettings((_, what) => { if (what === 'volume' && G) loudness(G.ac) })
   const api: EarApi = {
-    play: (name, o) => shot(name, o), say, loop: (name, level, at) => loopAs(name, name, level, at), music, hush, get speaking() { return speaking() }, storm: 0, camp: 1, fear: 0,
+    play: (name, o) => shot(name, o), say, endLines, loop: (name, level, at) => loopAs(name, name, level, at), music, hush, get speaking() { return speaking() }, storm: 0, camp: 1, fear: 0,
     test: { get ac() { return G?.ac ?? null }, get out() { return G?.out ?? null }, get tune() { return G?.duck ?? null }, files, load: n => get(n).then(b => !!b), loops: () => Object.fromEntries([...loops].map(([k, L]) => [k, L.src ? +L.set.toFixed(3) : -1])), loud: () => Object.fromEntries([...loops].filter(([, L]) => L.set > 1e-3).map(([k, L]) => [k, Math.round(20 * Math.log10(L.set) + L.rms)])), get music() { return tune?.src ? tune.name : null }, played, beds: true, silence() { queue.length = 0; line = null; for (const s of shots.slice()) cut(s, .03) }, put(n, e, b) { files[n] = e; bufs.set(n, b); asked.set(n, Promise.resolve(b)); rms.set(n, -14); groups.clear() } },
   }
   // ---- what the ear does by itself
@@ -293,7 +303,7 @@ export const create: CreateSystem = async ctx => {
     update(dt) {
       t += dt
       if (queue.length && t >= queue[0].start && !speaking()) speak(queue.shift()!)
-      if (!G) { const ac = sound?.mixer?.ac; if (!ac) return; G = build(ac); muted = !!sound!.muted; if (hushK) sound!.mixer!.under(hushK, .1); void preload(); if (tune) begin(tune, 1) }
+      if (!G) { const ac = sound?.mixer?.ac; if (!ac) return; G = build(ac); loudness(ac); muted = !!sound!.muted; if (hushK) sound!.mixer!.under(hushK, .1); void preload(); if (tune) begin(tune, 1) }
       const g = G, ac = g.ac, now = ac.currentTime
       if (!!sound?.muted !== muted) { muted = !!sound?.muted; g.out.gain.setTargetAtTime(muted ? 0 : 1, now, .05) }
       // while somebody speaks the world steps back a little, as a film's mix does

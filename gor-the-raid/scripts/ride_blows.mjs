@@ -1,0 +1,9 @@
+// node scripts/ride_blows.mjs <address> [blows = 14]: strikes on its back with a real mouse, one after another; which of them went in, and what came between when one did not
+import { chromium } from 'playwright-core'
+const [url, most = 14] = process.argv.slice(2), nap = ms => new Promise(r => setTimeout(r, ms))
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--use-angle=gl', '--ignore-gpu-blocklist', '--enable-gpu', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', e => console.log('PAGE', e.message.slice(0, 300)))
+await p.goto(url + '?beat=ride'); await p.waitForFunction('window.ready===true||window.broken', null, { timeout: 150000 }); await p.mouse.click(600, 250)
+await p.evaluate(() => { const S = n => walk.systems.get(n).api; window.H = []; let l = performance.now(); const f = () => { const A = S('raid').ride, R = A?.rider, Y = S('wyrm'), t = performance.now(); if (R) { const k = [R.does, R.name, A.cuts, R.bitten ? 1 : 0, Y.diving, Y.turning, A.danger ? 1 : 0].join(' '); if (!H.length || H.at(-1)[1] !== k) H.push([t | 0, k, Math.round(t - l)]) } l = t; requestAnimationFrame(f) }; f() })
+await p.waitForFunction(() => walk.systems.get('raid').api.ride.mode === 'on', null, { timeout: 60000 }); await nap(900); let good = 0
+for (let i = 0; i < +most; i++) { const c = await p.evaluate(() => { H.splice(0, H.length - 1); return walk.systems.get('raid').api.ride.cuts }); await p.mouse.down(); await nap(40); await p.mouse.up(); let v = false; for (let k = 0; k < 50 && !v; k++) { await nap(50); v = await p.evaluate(c => walk.systems.get('raid').api.ride.cuts > c, c) } if (v) good++; else console.log('blow', i, 'went nowhere:', JSON.stringify(await p.evaluate(() => H.map(h => [h[0] - H[0][0], h[1], h[2]])))); await nap(300) }
+console.log(`${good} of ${most} went in`); await b.close()

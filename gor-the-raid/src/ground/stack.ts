@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Ctx } from '../core/types'
 import { Pics } from '../plants/pics'
-import { late, lean, shown } from '../core/late'
+import { late, lean, shown, turn } from '../core/late'
 import { unpacked } from '../core/unpack'
 /* Several pictures of the same size as layers of one, squeezed by the card itself to a quarter (W3's class Pics: BC7, on phones ASTC with W16's version; where neither exists 4 bytes a point). Nothing stays behind in the page: the single pictures are closed. */
 const FULL = 'in vec3 position; void main(){ gl_Position = vec4(position.xy, 0., 1.); }'
@@ -16,7 +16,7 @@ export async function stack(ctx: Ctx, names: string[], srgb: boolean, repeat: bo
   /* LO: the title picture wears a small picture of each layer (scripts/ground_small.py), the large ones come behind it, one per picture of the game */
   const e = srgb ? 'C' : 'N', info = lean(ctx) && !small && ctx.load.has('ground/small.json') ? (await ctx.load.json<Record<string, { size: [number, number]; names: string[] }>>('ground/small.json', 'first'))[e] : null
   if (info && use.every(n => info.names.includes(n))) { const P = new Pics(ctx.renderer, info.size[0], info.size[1], use.length, srgb, repeat, 4), all = await unpacked(await ctx.load.raw(`ground/small_${e}.webp`, 'first')); for (let i = 0; i < use.length; i++) { const t = await createImageBitmap(all, 0, info.names.indexOf(use[i]) * 64, 64, 64, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); await P.put(i, t); t.close() } P.ready(); all.close()
-    void late.add('ground ' + e, shown(ctx).then(async () => { for (const n of new Set(use)) { const t = await unpacked(await ctx.load.raw(n + '.webp', 'next')); for (let i = 0; i < use.length; i++) if (use[i] === n) { await new Promise(r => requestAnimationFrame(r)); await P.put(i, t); P.ready() } t.close() } })); return P.tex }
+    void late.add('ground ' + e, shown(ctx).then(async () => { for (const n of new Set(use)) { const t = await unpacked(await ctx.load.raw(n + '.webp', 'next')); for (let i = 0; i < use.length; i++) if (use[i] === n) { await turn(); await P.put(i, t); P.ready() } t.close() } })); return P.tex }
   const one = new Map(await Promise.all([...new Set(use)].map(async n => [n, await ctx.load.texture(n, { repeat, when: 'first' })] as const))), image = (n: string) => one.get(n)!.image as unknown as ImageBitmap, k = small ? 2 : 1, P = new Pics(ctx.renderer, image(use[0]).width / k, image(use[0]).height / k, use.length, srgb, repeat, 4)
   for (let i = 0; i < use.length; i++) await P.put(i, image(use[i])); P.ready(); one.forEach(drop); return P.tex
 }

@@ -3,7 +3,7 @@ import type { CreateSystem, Pass, When } from '../core/types'
 import { WINTER } from '../winter/land'
 import { Card } from '../animals/pics'
 import { kind, Orc, sharpen, type Kind } from './body'
-import { late, lean, shown } from '../core/late'
+import { late, lean, shown, rush } from '../core/late'
 import { breath } from './breath'
 import { Man, type Others, type XZ } from './mind'
 import type { PropsApi } from '../props'
@@ -18,9 +18,9 @@ export const create: CreateSystem = async ctx => {
   const card = new Card(ctx.renderer), kinds: Record<string, Kind> = {}, early = lean(ctx), coming = new Map<string, Promise<unknown>>(), stand: { m: Man; k: string; idle: string }[] = [], list: Orc[] = []
   if (!early) await Promise.all(names.map(async n => { kinds[n] = await kind(ctx, card, n) }))
   else { /* Gor alone stands behind the title. The others come in the order of the story, one body after the other, and a man whose body is not there yet waits outside in Gor's */
-    const WHEN: [string, When][] = [['skull', 'soon'], ['maul', 'soon'], ['huntress', 'soon'], ['troll', 'soon'], ['warg', 'next'], ['warlord', 'next'], ['raider_a', 'later'], ['raider_b', 'later'], ['smith', 'later']]; kinds.fang = await kind(ctx, card, 'fang', { small: true }); let before: Promise<unknown> = shown(ctx)
-    /** the first part waits for the trees round the fire: who comes only later in the story leaves them the line (at most 40 s) */ const trees = before.then(async () => { const t = performance.now(); while (late.missing(['plants near']).length && performance.now() - t < 40000) await new Promise(r => setTimeout(r, 150)) })
-    for (const [n, when] of WHEN) if (names.includes(n)) { const last = before, get = () => kind(ctx, card, n, { when, after: last, slow: true, small: true }), p = before = (when === 'soon' ? get() : trees.then(get)).then(K => { kinds[n] = K; for (const s of stand) if (s.k === n) body(s.m, K, s.idle) }); coming.set(n, late.add(n, p)) }
+    const WHEN: [string, When][] = [['skull', 'soon'], ['maul', 'soon'], ['huntress', 'soon'], ['troll', 'soon'], ['warg', 'next'], ['warlord', 'next'], ['raider_a', 'later'], ['raider_b', 'later'], ['smith', 'later']]; kinds.fang = await kind(ctx, card, 'fang', { small: true }); let before: Promise<unknown> = shown(ctx); const line: Promise<unknown>[] = []
+    /** the first part waits for the trees round the fire: who comes only later in the story leaves them the line (at most 40 s) */ const trees = before.then(async () => { const t = performance.now(); while (late.missing(['plants near']).length && performance.now() - t < 40000 && !rush.on) await new Promise(r => setTimeout(r, 150)) })
+    for (const [n, when] of WHEN) if (names.includes(n)) { const last = before, /* somebody waits: three at a time */ older = line[line.length - 3] ?? shown(ctx), get = () => kind(ctx, card, n, { when, after: Promise.race([last, rush.asked().then(() => older)]), slow: true, small: true }), p = before = (when === 'soon' ? get() : trees.then(get)).then(K => { kinds[n] = K; for (const s of stand) if (s.k === n) body(s.m, K, s.idle) }); line.push(p); coming.set(n, late.add(n, p)) }
     /* the large pictures when everybody is there, Gor's first: nobody waits for them */ for (const n of ['fang', ...WHEN.map(w => w[0])]) if (names.includes(n)) before = Promise.all([before, late.calm()]).then(() => sharpen(ctx, card, kinds[n], 'last')) ; before.catch(e => console.error('large pictures', e)) }
   /** his own body has come */ const body = (m: Man, K: Kind, idle: string) => { const a = m.orc, b = new Orc(ctx, K, idle); b.size = a.size; b.tint.value.copy(a.tint.value); b.kin.value.copy(a.kin.value); b.snow.value.copy(a.snow.value); b.off = a.off; b.put(a.at.x, a.at.z, a.turn); b.at.copy(a.at); list[list.indexOf(a)] = b; (m as { orc: Orc }).orc = b; ctx.frame.remove(a.meshes) }
   const ball = new THREE.Sphere(new THREE.Vector3, 1.5)

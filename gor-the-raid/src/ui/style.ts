@@ -42,6 +42,9 @@ export const CSS = `
 .ui .sub .who{display:block;color:var(--bone);letter-spacing:.34em;text-indent:.34em;margin-bottom:.25em;font-size:.66em;opacity:.9}
 .ui .sub .said{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-wrap:balance;padding:.1em .2em}
 .ui.cut .goal,.ui.cut .aim,.ui.screen .goal,.ui.screen .prompt,.ui.screen .hint,.ui.screen .aim,.ui.screen .sub,.ui.screen .card{display:none}
+/* a short quiet word at the upper right: sound off, sound on */
+.ui .row.sign{left:auto;right:var(--side);top:max(5.5vh,calc(var(--bar) + 2vh));z-index:40;text-align:right}
+.ui .muted{display:none;margin-top:.8em;font-family:gor-italic,Georgia,serif;color:var(--dim)}.ui.mute .muted{display:block}
 /* title card */
 .ui .card{position:absolute;left:0;right:0;top:36%;text-align:center;transform:translateY(-50%);opacity:0;transition:opacity 1.6s ease}
 .ui .card.on{opacity:1;transition:opacity 1.2s ease}
@@ -84,6 +87,8 @@ export const CSS = `
 .ui .full .big{font-size:5.4em;letter-spacing:.55em;text-indent:.55em;line-height:1.1}
 .ui .full .small{font-size:1.22em;margin-top:.7em}
 .ui .full .big+.small::before{width:3.4em;margin-bottom:1em}
+/* the first screen: its words stand left of the middle, so that none lies across him (he stands right of it) */
+@media (min-aspect-ratio:1/1) and (min-width:900px){.ui .start{padding-right:28vw}}
 .ui .go{margin-top:11vh;font-size:1.05em;animation:gor-breathe 3.6s ease-in-out infinite}
 @keyframes gor-breathe{0%,100%{opacity:.55}50%{opacity:1}}
 .ui .keys{position:absolute;left:var(--side);right:var(--side);bottom:max(5vh,calc(env(safe-area-inset-bottom) + 14px));display:flex;flex-wrap:wrap;justify-content:center;gap:.5em 2.4em;font-size:.82em;color:var(--dim)}

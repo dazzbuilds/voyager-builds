@@ -3,6 +3,7 @@ import type { Ctx, Frame, Pass, PassKind, Surfaced, System, Where } from './type
 import { shared, HEAD } from './shared'
 import { arrange } from './kit'
 import { Timer } from './timer'
+import { rush } from './late'
 /* One picture:  update() of all  ->  before() of all (shadow, mirror)  ->  one single render call with depth first, then colour, then see-through things  ->  air.finish()
    One render call, because every call on a smoothed target copies the whole picture once. */
 const LAYER: Record<Where, number> = { depth: 0, main: 1e5, blend: 2e5, mirror: 0, cast: 0 }
@@ -10,6 +11,7 @@ export function createFrame(ctx: Ctx, systems: Map<string, System>, order: strin
   const R = ctx.renderer, timer = new Timer(R), eye = new THREE.Vector3, vp = new THREE.Matrix4, frustum = new THREE.Frustum
   const scenes: Record<'main' | 'mirror' | 'cast', THREE.Scene> = { main: new THREE.Scene, mirror: new THREE.Scene, cast: new THREE.Scene }; for (const s of Object.values(scenes)) s.matrixWorldAutoUpdate = false
   const depth: THREE.Mesh[] = [], tri = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), flat = new THREE.Camera
+  let unseen = 0
   let target: THREE.WebGLRenderTarget | null = null
   const each = (f: (s: System, name: string) => void) => { for (const n of order) { const s = systems.get(n); if (s) f(s, n) } }
   let now: PassKind = 'main'; const fulls: THREE.Scene[] = []; let late: ((m: THREE.Mesh[]) => Promise<unknown>) | null = null
@@ -32,6 +34,7 @@ export function createFrame(ctx: Ctx, systems: Map<string, System>, order: strin
     resize() { const q = ctx.quality, h = Math.max(1, Math.min(q.lines, Math.round(innerHeight * devicePixelRatio))), w = Math.max(1, Math.round(h * innerWidth / Math.max(1, innerHeight))); frame.width = w; frame.height = h; R.setSize(w, h, false); ctx.camera.aspect = w / h; ctx.camera.updateProjectionMatrix(); (shared.uPx.value as THREE.Vector2).set(1 / w, 1 / h)
       target?.dispose(); target = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: q.msaa, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) }); for (const m of depth) m.visible = q.depth; arrange(q.depth, q.msaa) },
     render(dt) { if (frame.pace < 0) return; if (!target) frame.resize(); R.info.reset(); const go = frame.pace > 0; (frame as { real?: number }).real = dt; dt *= frame.pace; ctx.time += dt; shared.uTime.value = ctx.time; each((s, n) => s.update && (go || n === 'air' || n === 'labels') && timer.work(n, () => s.update!(dt, ctx.time)))
+      /* somebody waits before black: what he cannot see is drawn only now and then, so that the card keeps getting to know what is new */ if (rush.dark && ++unseen % 15) { timer.end(); return }
       const c = ctx.camera; c.updateMatrixWorld(); eye.setFromMatrixPosition(c.matrixWorld); (shared.uEye.value as THREE.Vector3).copy(eye); each((s, n) => s.before && timer.work(n, () => s.before!()))
       frame.pass('main', c, target!); let done = false; each((s, n) => { if (s.finish) { done = true; timer.work(n, () => s.finish!({ color: target!.texture, depth: target!.depthTexture!, width: frame.width, height: frame.height })) } }); if (!done) { show.uC.value = target!.texture; plainFinish(null) } timer.end() } }
   const show = { uC: { value: null as THREE.Texture | null } }, plainFinish = frame.full('core', 'uniform sampler2D uC; void main(){ vec3 c = texture(uC, u).rgb; c = c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14); o = vec4(pow(clamp(c, 0., 1.), vec3(1. / 2.2)), 1.); }', show)

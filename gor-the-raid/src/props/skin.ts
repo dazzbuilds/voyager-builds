@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import type { Ctx, Surfaced } from '../core/types'
 import { surface } from '../core/kit'
 import { Card } from '../animals/pics'
-import { shown } from '../core/late'
+import { shown, turn } from '../core/late'
 /* Weapons from data/props/<name>: three stages with one unwrap, colour, normals and ao-rough-metal baked from a dense mesh (raid/props/make).
    One description for all of them: iron mirrors its surroundings and catches the sun, leather and wood get a grain and a soft sheen; blood runs in from the cutting edge (vEdge = metres from it), frost, wet and snow lie over it. */
 export interface PropInfo { grip: number[]; grip2?: number[]; tip?: number[]; butt?: number[]; head?: number[]; burn?: number[]; mouth?: number[]; bell?: number[]; length?: number; diameter?: number; face?: number; back?: number; top?: number; edge_len?: number }
@@ -70,7 +70,7 @@ function dress(_: Ctx, card: Card, name: string, info: any, now: Files | null, b
   const buf = now?.[0] ?? new ArrayBuffer(Math.max(...info.lods.flatMap((q: any) => [q.v + q.vertices * STRIDE * 4, q.i + q.triangles * 12])))
   const lods = info.lods.map((q: any) => { const g = new THREE.BufferGeometry, v = new THREE.InterleavedBuffer(new Float32Array(buf, q.v, q.vertices * STRIDE), STRIDE); for (const [a, s, o] of [['position', 3, 0], ['n', 3, 3], ['t', 4, 6], ['uv', 2, 10], ['edge', 1, 12]] as const) g.setAttribute(a, new THREE.InterleavedBufferAttribute(v, s, o)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf, q.i, q.triangles * 3), 1)); return g })
   const made = (b: ImageBitmap, k: 'colour' | 'plain') => { const t = card.make(b, b.width, b.height, [{}], k)[0]; b.close(); return t as THREE.Texture | null }, tex = (i: 1 | 2 | 3, k: 'colour' | 'plain') => ({ value: now ? made(now[i], k) : null }), maps = { uC: tex(1, 'colour'), uN: tex(2, 'plain'), uR: tex(3, 'plain') }
-  if (behind) behind.push(files().then(async f => { await shown(_); const turn = () => new Promise(r => requestAnimationFrame(r)); for (const [u, i, k] of [['uC', 1, 'colour'], ['uN', 2, 'plain'], ['uR', 3, 'plain']] as const) { await turn(); maps[u].value = made(f[i], k) } await turn(); new Uint8Array(buf).set(new Uint8Array(f[0], 0, Math.min(buf.byteLength, f[0].byteLength))); for (const g of lods as THREE.BufferGeometry[]) { (g.getAttribute('position') as THREE.InterleavedBufferAttribute).data.needsUpdate = true; g.index!.needsUpdate = true } }))
+  if (behind) behind.push(files().then(async f => { await shown(_); for (const [u, i, k] of [['uC', 1, 'colour'], ['uN', 2, 'plain'], ['uR', 3, 'plain']] as const) { await turn(); maps[u].value = made(f[i], k) } await turn(); new Uint8Array(buf).set(new Uint8Array(f[0], 0, Math.min(buf.byteLength, f[0].byteLength))); for (const g of lods as THREE.BufferGeometry[]) { (g.getAttribute('position') as THREE.InterleavedBufferAttribute).data.needsUpdate = true; g.index!.needsUpdate = true } }))
   const s = surface({ name: 'weapon ' + name, vertex: VERTEX, fragment: name === 'axe' ? RUNES + FRAGMENT : FRAGMENT, defines: name === 'axe' ? ['RUNE'] : [], side: THREE.DoubleSide, uniforms: maps })
   s.main.fragmentShader = s.main.fragmentShader.replace(/\}\s*$/, '\n#ifndef DEPTH\n if (uCount == 0. && uMir < .5) o.a = goes(vGo);\n#endif\n}')
   return { s, lods, info }

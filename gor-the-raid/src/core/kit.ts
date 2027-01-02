@@ -22,11 +22,14 @@ export function surface(s: Spec): Surfaced {
   const vs = `${HEAD}out vec3 vP, vN; bool gone = false; invariant gl_Position;\n${s.vertex}\nvoid main(){ vec3 P, N; place(P, N); vP = P; vN = N; gl_Position = gone ? vec4(2., 2., 2., 1.) : VP * vec4(P, 1.); }`
   const fs = `${HEAD}${SHADE}in vec3 vP, vN; out vec4 o;\n${s.fragment}
 #ifdef THIN
-uniform vec4 uChest; float thinned(vec3 P){ vec3 v = P - uEye, d = uChest.xyz - uEye; float l = max(length(d), .01), t = dot(v, d) / l, r = length(v - d * t / l); float n = clamp(l * .5, .95, 1.4); return max(smoothstep(n, n * .6, length(v)), t > 0. ? smoothstep(.84, .56, r) * smoothstep(l - .40, l - .70, t) : 0.); }
+uniform vec4 uChest, uFoe; float onLine(vec3 v, vec3 d, float w, float end){ float l = max(length(d), .01), t = dot(v, d) / l; return t > 0. ? smoothstep(w, w * .67, length(v - d * t / l)) * smoothstep(l - end, l - end - .30, t) : 0.; }
+float thinned(vec3 P){ vec3 v = P - uEye, d = uChest.xyz - uEye; /* in a fight what stands right before the lens goes earlier (uChest.w 2) */ float n = mix(clamp(length(d) * .5, .95, 1.4), clamp(length(d) * .72, 1.2, 2.), clamp(uChest.w - 1., 0., 1.)), a = max(smoothstep(n, n * .6, length(v)), onLine(v, d, .84, .40)); if (uFoe.w <= 0.) return a; /* something huge: not only the way to its head, its whole height from the ground up, else a post stands before its body */ vec3 f = uFoe.xyz - uEye; float foot = min(d.y - 1.1, f.y); f.y = clamp(v.y / max(length(v.xz), .01) * length(f.xz), foot, f.y); return max(a, uFoe.w * onLine(v, f, .95, 1.1)); }
 #endif
 void main(){ float a = 1.;
-#if defined(THIN) && !defined(CAST)
-  if (uChest.w > 0. && thinned(vP) * uChest.w > .02 + .97 * fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715))))) discard;
+#if defined(WHOLE) && !defined(CAST)
+  /* a body fades as a whole, never by a hole in it: uChest.w = how much (me/third.ts) */ if (uChest.w > 0. && uMir < .5 && uChest.w > .02 + .97 * fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715))))) discard;
+#elif defined(THIN) && !defined(CAST)
+  if (uChest.w > 0. && thinned(vP) * min(uChest.w, 1.) > .02 + .97 * fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715))))) discard;
 #endif
 #ifdef CUT
   a = cut(); a = (a - .44) / max(fwidth(a), .08) + .5; if (a < (uCover > .5 ? .3 : .5)) discard;
@@ -35,7 +38,7 @@ void main(){ float a = 1.;
   o = vec4(0., 0., 0., a);
 #else
   if (uCount > 0.) { o = vec4(uCount); return; }
-  bool mir_ = uMir > .5; if (mir_ && vP.y < uClipY) discard; vec3 N = normalize(gl_FrontFacing != mir_ ? vN : -vN);
+  bool mir_ = uMir > .5; if (mir_ && vP.y < uClipY) discard; vec3 N = dot(vN, vN) > 1e-12 ? normalize(gl_FrontFacing != mir_ ? vN : -vN) : normalize(uEye - vP);
   Surface s = look(vP, N);
 #ifdef SNOW
   snowOn(s, vP, N);
@@ -47,6 +50,7 @@ void main(){ float a = 1.;
 #ifdef BLEND
   o = seeThrough(o.rgb, s.alpha);
 #endif
+  /* a number that is none would be a black hole, and the blur would carry it over everything beside it */ if (!(abs(o.r + o.g + o.b) < 1e6)) o.rgb = uNone; if (!(abs(o.a) < 1e6)) o.a = 0.;
 #endif
 }`
   const side = s.side ?? THREE.FrontSide, make = (defs: string[], x: THREE.ShaderMaterialParameters = {}) => { const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: vs, fragmentShader: fs, uniforms, side, defines: Object.fromEntries([...(s.defines ?? []), ...(s.cut ? ['CUT'] : []), ...(s.blend ? ['BLEND'] : []), ...(s.snow ? ['SNOW'] : []), ...(s.thin ? ['THIN'] : []), ...defs].map(d => d.split('=')).map(([d, v]) => [d, v ?? ''])), ...x }); m.name = s.name + (defs[0] ? ' ' + defs.filter(d => d !== 'MIR=0').join(' ') : ''); return m }
@@ -57,5 +61,5 @@ void main(){ float a = 1.;
 export function arrange(depthFirst: boolean, msaa: number) {
   shared.uCover.value = msaa ? 1 : 0
   for (const s of surfaces) { const eq = s.early && depthFirst, cut = 'CUT' in s.main.defines!, cover = (m: THREE.Material, on: boolean) => { if (m.alphaToCoverage !== on) { m.alphaToCoverage = on; m.needsUpdate = true } }
-    if (!s.main.transparent) { s.main.depthFunc = eq ? THREE.EqualDepth : THREE.LessEqualDepth; s.main.depthWrite = !eq } cover(s.depth, cut && msaa > 0); cover(s.main, cut && msaa > 0 && !eq) }
+    if (!s.main.transparent) { s.main.depthFunc = eq ? THREE.EqualDepth : THREE.LessEqualDepth; s.main.depthWrite = !eq } cover(s.depth, cut && msaa > 0); /* what moves by itself writes its way into alpha (goes(), air/glsl.ts): taken for coverage it would punch every second point out of a leaf that flies to the left */ cover(s.main, cut && msaa > 0 && !eq && !/[^t] goes\(/.test(s.main.fragmentShader.slice(s.main.fragmentShader.lastIndexOf('void main')))) }
 }

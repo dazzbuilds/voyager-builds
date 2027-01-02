@@ -7,7 +7,7 @@ import * as spirit from '../spirit/glsl'
 /** Uniforms of all shaders. The three owners add theirs in their own glsl.ts (UNIFORMS); a name must exist before the first picture. */
 export const shared: Record<string, THREE.IUniform> = {
   VP: { value: new THREE.Matrix4 }, uEye: { value: new THREE.Vector3 }, uTime: { value: 0 }, uPx: { value: new THREE.Vector2 },
-  uSun: { value: new THREE.Vector3 }, uWind: { value: 1 }, uClipY: { value: -1e4 }, /** 1 while the mirror of the water is drawn (frame.ts): it uses the same program as the main picture (N1, 25 Dec) */ uMir: { value: 0 }, uCover: { value: 1 }, uCount: { value: 0 },
+  uSun: { value: new THREE.Vector3 }, uWind: { value: 1 }, uClipY: { value: -1e4 }, /** 1 while the mirror of the water is drawn (frame.ts): it uses the same program as the main picture (N1, 25 Dec) */ uMir: { value: 0 }, uCover: { value: 1 }, uCount: { value: 0 }, /** what is shown where the calculation gave no number (kit.ts); pink in tests */ uNone: { value: new THREE.Vector3(.03, .026, .022) },
   /** x0, z0, width, depth of the land */ uLand: { value: new THREE.Vector4 },
   /** R height, G height of standing water (-99 none) */ uHeight: { value: null }, uMaskA: { value: null }, uMaskB: { value: null },
   ...light.UNIFORMS, ...shadow.UNIFORMS, ...air.UNIFORMS, ...winter.UNIFORMS, ...spirit.UNIFORMS,
@@ -19,7 +19,7 @@ export const HEAD = /* glsl */`precision highp float; precision highp int; preci
 #else
 uniform float uMir;
 #endif
-uniform mat4 VP; uniform vec3 uEye, uSun; uniform float uTime, uWind, uClipY, uCover, uCount; uniform vec2 uPx; uniform vec4 uLand; uniform highp sampler2D uHeight; uniform sampler2D uMaskA, uMaskB;
+uniform mat4 VP; uniform vec3 uEye, uSun, uNone; uniform float uTime, uWind, uClipY, uCover, uCount; uniform vec2 uPx; uniform vec4 uLand; uniform highp sampler2D uHeight; uniform sampler2D uMaskA, uMaskB;
 vec2 landUv(vec2 xz){ return (xz - uLand.xy) / uLand.zw; }
 float landHeight(vec2 xz){ return texture(uHeight, landUv(xz)).r; }
 float waterHeight(vec2 xz){ return texture(uHeight, landUv(xz)).g; }

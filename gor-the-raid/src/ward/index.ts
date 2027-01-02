@@ -69,6 +69,9 @@ void place(out vec3 P, out vec3 N){ P = position + uPose.xyz; N = normal.xyz; vU
 #endif
 }`
   const fragment = `uniform mediump sampler2DArray uWardC, uWardN; uniform vec4 uFires[${N_FIRE}], uRoof[${N_ROOF}]; uniform float uRoofH[${N_ROOF}]; in vec2 vU; in vec4 vC, vX; flat in float vM;
+#ifdef BREAK
+uniform vec4 uBreak;
+#endif
 vec3 bent(vec3 P, vec3 N, vec2 u, vec2 s){ vec3 dx = dFdx(P), dy = dFdy(P); vec2 ux = dFdx(u), uy = dFdy(u); vec3 py = cross(dy, N), px = cross(N, dx); vec3 T = py * ux.x + px * uy.x, B = py * ux.y + px * uy.y; float m = max(dot(T, T), dot(B, B)); if (m <= 1e-20) return N; float k = inversesqrt(m); return normalize(N + (T * s.x + B * s.y) * k); }
 #ifdef CUT
 float cut(){ // shell fur: a hair in most cells of a fine grid on the skin, each of its own length, thinning upwards
@@ -82,6 +85,9 @@ float cut(){ // shell fur: a hair in most cells of a fine grid on the skin, each
 #endif
 Surface look(vec3 P, vec3 N){
   float layer = vM, ao = vC.a; vec3 tint = vC.rgb * 2.; Surface q;
+#ifdef BREAK
+  /* the inside of a barrel is dark as long as it is an inside: lying open its staves are pale, split wood */ float open_ = smoothstep(0., .22, uBreak.x); tint *= 1. + .55 * open_ * (1. - ao); ao = mix(ao, max(ao, .84), open_);
+#endif
   vec3 n1 = vec3(sn3(P * 13.), sn3(P * 3.1 + 7.), sn3(P * 6.3 + 19.)), n2 = vec3(sn3(P * 2.2 + 3.), sn3(P * 1.1 + 11.), sn3(P * .63 + 5.));
   float dist = distance(P, uEye);
   if (layer > 9.5) {
@@ -151,7 +157,7 @@ Surface look(vec3 P, vec3 N){
 
   const geometry = (name: string, breaks: boolean) => {
     const p = bin.part<Float32Array>(name + '.p').slice(), a = bin.part<Int16Array>(name + '.a'), g = new THREE.BufferGeometry
-    const seen = new Map<number, number>(); for (let i = 0; i < a.length / 2; i++) { const key = (a[i * 2] + 32768) * 65536 + a[i * 2 + 1] + 32768; let y = seen.get(key); if (y === undefined) { y = ground(CX + a[i * 2] / 100, CZ + a[i * 2 + 1] / 100); seen.set(key, y) } p[i * 3 + 1] += y }
+    const seen = new Map<number, number>(); for (let i = 0; i < a.length / 2; i++) { const key = (a[i * 2] + 32768) * 65536 + a[i * 2 + 1] + 32768; let y = seen.get(key); if (y === undefined) { y = ground(CX + a[i * 2] / 100, CZ + a[i * 2 + 1] / 100); /* in even steps: otherwise the corners of a broken piece round differently and thin cracks open */ if (name.startsWith('b_')) y = Math.round(y * 512) / 512; seen.set(key, y) } p[i * 3 + 1] += y }
     g.setAttribute('position', new THREE.BufferAttribute(p, 3))
     g.setAttribute('normal', new THREE.BufferAttribute(bin.part<Int8Array>(name + '.n'), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(bin.part<Float32Array>(name + '.u'), 2))
     g.setAttribute('col', new THREE.BufferAttribute(bin.part<Uint8Array>(name + '.c'), 4, true)); g.setAttribute('ext', new THREE.BufferAttribute(bin.part<Uint8Array>(name + '.x'), 4, true))

@@ -1,6 +1,6 @@
 # GOR: the raid
 
-A winter action game in the browser. At night an ember flies out of a dying fire, and Gor follows it over the black ice to the First Wolf and the dead of his clan; then an ice serpent breaks up through the lake under the northern lights. He wakes to a burning village: fists in the longhouse, sneaking at the stores, axe fights, war wolves, a frost troll, and a seventy-metre ice serpent that is first fought and then ridden. About 8 to 12 minutes, 13 parts.
+A winter action game in the browser. At night an ember flies out of a dying fire, and Gor follows it over the black ice to the First Wolf and the dead of his clan; then an ice serpent breaks up through the lake under the northern lights. He wakes to a burning village: fists in the longhouse, sneaking at the stores, axe fights, torch bearers at an open wall, war wolves, a frost troll, a seventy-metre ice serpent that is first fought and then ridden, and a warlord who has to be beaten in three different ways. About 8 to 12 minutes, 13 parts.
 
 **[Play it](https://8080-agrnbyca2fp2i7gfiz72aa7hy4.instabox.tech)**: a computer with mouse, keyboard and a graphics card, in Chrome. On a first visit the title stands after about 30 MB; everything else comes behind it, while you read the keys or play. The page may need a few seconds to wake up.
 
@@ -21,7 +21,7 @@ Press **H** in the game at any time for the full guide.
 | Q | block; just before the blow lands: parry |
 | Space | dodge |
 | C | crouch, sneak |
-| F | kick; from behind, unseen: silent kill |
+| F | kick, also into a fire; from behind, unseen: silent kill |
 | V | headbutt, also through a guard |
 | X | rage, when the red vein is full |
 | T, held | the Stillness: the world stands, he does not |
@@ -30,6 +30,13 @@ Press **H** in the game at any time for the full guide.
 | H, Esc, M | guide, pause, sound |
 
 `?beat=volley` in the address starts at the fire storm. Others: `ember`, `lake`, `wolf`, `wake`, `yard`, `stores`, `ward`, `troll`, `ice`, `ride`, `duel`, `end`. With `?auto=1` a robot plays.
+
+## What answers what
+
+- Blows aim at a place on the other body, stay in it for a moment and mark it; while you strike one, the next one comes at your side.
+- The troll's fists cannot be blocked. In its hand, strike the thumb; the scaffold falls on it if it is lured there.
+- The serpent comes up where its shadow waits under the ice. When it misses, its teeth stick in the ice for a moment.
+- On its back: drive the old harpoons home, hold on when it tenses, strike at the jaws when it turns its head.
 
 ## Made with Voyager
 

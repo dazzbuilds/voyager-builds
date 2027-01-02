@@ -3,6 +3,11 @@ import { WINTER } from '../winter/land'
 import { CSS } from './style'
 import { frost } from './frost'
 import { createGuide, GUIDE_CSS } from './guide'
+import { SETTINGS, onSettings } from '../core/settings'
+import { apply, START } from '../core/quality'
+import { rush } from '../core/late'
+import type { SoundApi } from '../sound/api'
+import type { WalkApi } from '../walk/api'
 /* Everything that lies over the picture: opening screen, title cards, what to do, the action prompt, hints, subtitles, aiming dot, frost and hurt edges, black bars, fades, pause, end card. DOM and CSS inside ctx.hud, as quiet as a film.
    Subtitles come by themselves from event 'line'. Pause: a lost pointer lock (Escape) emits 'pause'. Tests (?manual): start() and end() resolve at once and show nothing; ?ui=show shows them all the same. */
 export interface UiApi {
@@ -53,14 +58,14 @@ export const create: CreateSystem = async ctx => {
   const drop = (s: HTMLElement, after: number) => { s.classList.remove('on'); s.classList.add('gone'); if (screen === s) { screen = null; ui.classList.remove('screen') } setTimeout(() => s.remove(), after * 1000) }
   const controls = (s: HTMLElement) => { const k = el('keys', s); for (const [name, what] of CONTROLS) { const q = el('', k, undefined, 'span'); el('', q, name, 'b'); q.append(what) } }
   /** the guide, the parts, the credits: on the first screen and in the pause */
-  const menu = (s: HTMLElement) => { const m = el('menu', s); for (const [id, name] of [['first', 'How to play'], ['parts', 'Choose a part'], ['credits', 'Credits']]) { const b = el('', m, name, 'button'); b.addEventListener('click', e => { e.stopPropagation(); read(id) }) } }
+  const menu = (s: HTMLElement) => { const m = el('menu', s); for (const [id, name] of [['first', 'How to play'], ['parts', 'Choose a part'], ['settings', 'Settings'], ['credits', 'Credits']]) { const b = el('', m, name, 'button'); b.addEventListener('click', e => { e.stopPropagation(); read(id) }) } }
   const locked = () => document.pointerLockElement === canvas
   const lock = () => { if (locked() || !matchMedia('(any-pointer: fine)').matches) return; try { const p = canvas.requestPointerLock?.() as unknown as Promise<void> | undefined; p?.catch?.(() => {}) } catch { /* not allowed here */ } }
   // ---- pause
   let held = false
   const pause = (v: boolean) => {
     clearTimeout(timers.pause); if (v === !!paused || v && (ending || screen)) return
-    if (v) { const s = paused = raise('pause'); el('paused', s, 'Paused \u2013 click to go on'); menu(s); controls(s); flow(s); on(s, true)
+    if (v) { const s = paused = raise('pause'); el('paused', s, 'Paused \u2013 click to go on'); el('muted', s, 'Sound is off \u00b7 M turns it on'); menu(s); controls(s); flow(s); on(s, true)
       s.addEventListener('click', () => { lock(); if (!held || !matchMedia('(any-pointer: fine)').matches) pause(false) /* a browser that never gave the pointer: go on without it */ }) }
     else { drop(paused!, .4); paused = null }
     ctx.events.emit('pause', v)
@@ -68,6 +73,7 @@ export const create: CreateSystem = async ctx => {
   // ---- the guide: H at any time. Out of the game it stops the game and goes straight back into it
   let back = false; const fine = matchMedia('(any-pointer: fine)')
   const guide = createGuide(ui, {
+    muted: () => muted,
     closed() { if (!back) return; back = false; lock(); if (!held || !fine.matches) pause(false) /* else the pointer comes back and ends the pause; if the browser keeps it, the pause screen stays */ },
     part(id) { back = false; if (screen && !paused) drop(screen, 1.8); playing = true; lock(); pause(false); ctx.events.emit('part', id) } })
   const read = (id?: string) => { if (guide.on || ending) return; back = playing && !paused; if (back) { pause(true); if (locked()) document.exitPointerLock() } guide.open(id) }
@@ -80,7 +86,18 @@ export const create: CreateSystem = async ctx => {
     if (e.code === 'Escape' && !e.repeat && playing && !locked()) { if (!paused || !held) pause(!paused); return }
     if (screen && plain && e.code !== 'KeyM') e.stopPropagation() // nothing he presses here happens later in the game
   }, true)
+  // ---- M: sound/ turns it off and on; here it is said, and the pause shows it while it is off
+  let sound: SoundApi | undefined, muted = false; void ctx.ready('sound').then(s => { sound = s?.api as SoundApi | undefined })
+  const signIn = el('in', el('row sign', ui)), signText = el('line sc', signIn)
+  addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat) setTimeout(() => { const m = !!sound?.muted; if (m === muted) return; muted = m; ui.classList.toggle('mute', m); signText.textContent = m ? 'Sound off' : 'Sound on'; on(signIn, true); later('sign', 1.8, () => on(signIn, false)); guide.heard() }) }, true)
+  // ---- what is set in the guide. Mouse speed lives in walk/, the picture's quality in core/; loudness is taken by osound/, camera shake by me/eye3
+  let walk: WalkApi | undefined; const mouse = () => { if (walk) walk.settings.look = SETTINGS.mouse }; void ctx.ready('walk').then(s => { walk = s?.api as WalkApi | undefined; mouse() })
+  const LEVEL = { auto: null, high: START.high, medium: START.middle, low: START.low }
+  /* chosen by hand: whatever else steps the quality (the pace of main.ts, the level it starts with) is set back at once */
+  ctx.events.on('quality', q => { const w = LEVEL[SETTINGS.picture]; if (w !== null && q.step !== w) apply(ctx, w) })
+  onSettings((_, what) => { if (what === 'mouse') mouse(); else if (what === 'picture') { apply(ctx, LEVEL[SETTINGS.picture] ?? START.high); if (paused) (ctx.frame as unknown as { render(dt: number): void }).render(0) /* the game stands still: a new size would leave the picture behind the pause black */ } })
   // ---- speech
+  ctx.events.on('lineend', () => { clearTimeout(timers.sub); on(subIn, false) })
   ctx.events.on('line', l => {
     if (!l.text) return; who.textContent = l.who; who.style.display = l.who ? '' : 'none'; said.textContent = l.text; on(subIn, true); later('sub', l.seconds + .6, () => on(subIn, false))
   })
@@ -97,9 +114,9 @@ export const create: CreateSystem = async ctx => {
       return new Promise<void>(resolve => {
         let asked = 0, timer = 0; const KINDS = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'pointermove', 'mousemove', 'wheel', 'contextmenu']
         /** the pointer is held already, so what the mouse does goes to the game: not yet */ const mouse = (e: Event) => { if (guide.on) return; e.stopImmediatePropagation(); if (e.type === 'click' && performance.now() - asked > 700) begin() }
-        const end = () => { clearInterval(timer); for (const k of KINDS) removeEventListener(k, mouse, true); s.removeEventListener('click', click) }
+        const end = () => { if (asked && !rush.dark) rush.stop(); clearInterval(timer); for (const k of KINDS) removeEventListener(k, mouse, true); s.removeEventListener('click', click) }
         const begin = () => { end(); lock(); playing = true; drop(s, 1.8); resolve(); if (asked) later('pause', .5, () => { if (held && !locked() && fine.matches) pause(true) }) }
-        const click = () => { lock(); if (ready() >= 1) return begin(); asked = performance.now(); for (const k of KINDS) addEventListener(k, mouse, true)
+        const click = () => { lock(); if (ready() >= 1) return begin(); asked = performance.now(); rush.start(false); for (const k of KINDS) addEventListener(k, mouse, true)
           const tell = () => { if (screen !== s) return end(); /* he chose a part in the guide */ const k = ready(); if (!guide.on && (k >= 1 || performance.now() - asked > 30000)) return begin(); go.textContent = `He wakes in a moment   ${Math.floor(k * 100)} %` }; timer = setInterval(tell, 200) as unknown as number; tell() }
         s.addEventListener('click', click) })
     },

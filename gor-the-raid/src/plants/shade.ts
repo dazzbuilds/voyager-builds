@@ -3,10 +3,11 @@ import { REGION, WIDE } from './book'
 import { BARK_UV } from './format'
 import { WOOD_FRAGMENT, WOOD_VERTEX } from './dead'
 import { SPLASH_GLSL } from '../ground/trunks'
+import { noise } from '../ground/noise'
 /* Where a point of a plant is (stage, lean, wind, visitor) and what it looks like. */
 /** pushes and the one common wind come from W17 (src/touch/glsl.ts) as soon as that file exists; until then the visitor pushes without swinging back and the wind is made here */
 const touch = import.meta.glob<{ TOUCH: string; touchUniforms: Record<string, THREE.IUniform> }>('../touch/glsl.ts', { eager: true })['../touch/glsl.ts']
-export const touchUniforms = touch?.touchUniforms ?? {}
+export const touchUniforms: Record<string, THREE.IUniform> = { ...touch?.touchUniforms, /** soft clouds, the same picture as on the ground: the twigs of far bare crowns (twigs()) */ uNoise: { get value() { return noise() }, set value(_) { /* there is only one */ } } }
 const TOUCH = touch?.TOUCH ?? /* glsl */`
 /** xyz = how far a light leaf at p is pushed aside (m), w = trampled 0..1 */
 vec4 touchAt(vec3 p){ vec3 v = p - vec3(uEye.x, clamp(p.y, uEye.y - 1.7, uEye.y + .1), uEye.z); float l = max(length(v), .01); return l < 1.6 ? vec4(v / l * (sqrt(l * l + .5) - l) * smoothstep(1.6, .7, l), 0.) : vec4(0.); }
@@ -252,13 +253,19 @@ void place(out vec3 P, out vec3 N){ vec4 a = entry(${region}, 0), b = entry(${re
 export const FAR = INWOOD + /* glsl */`in vec3 vU; flat in vec3 vD; flat in vec2 vT; in float vF; uniform sampler2DArray uFarC, uFarN; /** wide crowns have 4 views in a row and two rows (format.ts views), told by half a layer */ bool wide(){ return abs(fract(vU.z) - .5) < .25; } vec3 at(){ float x = clamp(vU.x, .004, .996), l = floor(vU.z + .1); return wide() ? vec3((mod(vD.x, 4.) + x) / 4., vU.y, l + floor(vD.x / 4. + .01)) : vec3((vD.x + x) / 8., vU.y, l); }
 /** a point of the picture is 10 to 15 cm, one leaf. It knows how much of the spot is covered; the core makes every outline hard (more than .44 = full), and whole crowns became solid pale patches. So each point is one leaf that is there or not, as many as are covered; farther away 2 x 2 points together, never smaller than a point of the screen. k: another throw for the same leaf */
 float leafAt(float k){ vec2 px = vU.xy * vec2(wide() ? 256. : 128., 256.), a = dFdx(px), b = dFdy(px); float g = exp2(ceil(max(0., .5 * log2(max(dot(a, a), dot(b, b))) - .15))); return fract(sin(dot(floor(px / g) + k * 17., vec2(12.98, 78.23)) + vD.y * 91. + vD.x * 3.) * 43758.5); }
-/** the same for a bare crown: fine wood that runs up and outwards, down to 3 cm thick, never thinner than a point of the screen */
-float strokeAt(float k){ vec2 px = vU.xy * vec2(wide() ? 256. : 128., 256.), a = dFdx(px), b = dFdy(px); float g = exp2(ceil(max(-2., .5 * log2(max(dot(a, a), dot(b, b))) - .3))), f = fract(sin(dot(floor(px / 24.) + k, vec2(41.3, 17.9)) + vD.y * 57.) * 4375.85), lean = (vU.x > .5 ? 1. : -1.) * mix(.15, 1.1, f), col = floor((px.x + lean * px.y) / g); float h = fract(sin(col * 12.98 + k * 31.) * 43758.5); return fract(sin(dot(vec2(col, floor(px.y / (g * 7.) + h * 5.)), vec2(12.98, 78.23)) + vD.y * 91. + vD.x * 3. + k * 17.) * 43758.5); }
+/** the same for a bare crown: fine wood, down to 3 cm thick, never thinner than a point of the screen. Its threads are the lines where a long drawn cloud crosses its middle value, one cloud leaning to each side, the outer side stronger: they bend, fork and cross as twigs do. (Until 1 Jan: short strokes, parallel inside squares of 24 points. Large in the picture those were combs.) cover = share of the spot that is wood; more than .44 = wood */
+#ifndef NOISE
+#define NOISE
+uniform sampler2D uNoise;
+#endif
+float twigs(float cover){ float w = wide() ? 256. : 128.; vec2 px = vU.xy * vec2(w, 256.), a = dFdx(px), b = dFdy(px); float l = .5 * log2(max(dot(a, a), dot(b, b))), g = ceil(max(-2., l - .3)), lod = max(0., l - g + 2.3), side = clamp((vU.x - .5) * 2.2 + .5, 0., 1.); vec2 q = vec2(px.x - .5 * w, px.y) * .024 * exp2(-g);
+  float r = min(abs(textureLod(uNoise, vec2(dot(q, vec2(.80, .60)), .30 * dot(q, vec2(.60, -.80))) + vD.yx * vec2(7.3, .37), lod).r - .5) * (1.9 - 1.1 * side), abs(textureLod(uNoise, vec2(dot(q, vec2(.98, -.63)), .30 * dot(q, vec2(-.63, -.98))) + vD.xy * vec2(.41, 5.9), lod + .2).g - .5) * (.8 + 1.1 * side));
+  return .44 + 6. * (.30 * (1. - sqrt(1. - clamp((cover - .05) / .88, 0., 1.))) - .012 - r); }
 uniform float uFirst; float cut(){
 #ifndef DEPTH
   if (uFirst > .5 && uMir < .5) return 1.;
 #endif
-  float t = texture(uFarC, at()).a, r = fract(sin(dot(floor(vU.xy * vec2(48., 96.)), vec2(12.98, 78.2)) + vD.y * 9.) * 43758.5); if (texture(uFarN, at()).a > .1) { if (uSnow.x > .5 && vT.x < .5) t = step(.05 + .88 * strokeAt(0.), t * .62) ; else t = step(.05 + .88 * leafAt(0.), t); }      // wood lets no light through: trunks keep their smooth border
+  float t = texture(uFarC, at()).a, r = fract(sin(dot(floor(vU.xy * vec2(48., 96.)), vec2(12.98, 78.2)) + vD.y * 9.) * 43758.5); if (texture(uFarN, at()).a > .1) { if (uSnow.x > .5 && vT.x < .5) t = twigs(t * .62); else t = step(.05 + .88 * leafAt(0.), t); }      // wood lets no light through: trunks keep their smooth border
   return r < vF * 1.001 ? t : 0.; }
 Surface look(vec3 P, vec3 N){ vec4 c = texture(uFarC, at()), n = texture(uFarN, at()); vec2 q = n.xy * 2. - 1.; vec3 side = vec3(N.z, 0., -N.x); N = normalize(side * q.x * vD.z + vec3(0., q.y, 0.) + N * max(.25, sqrt(max(0., 1. - dot(q, q))))); Surface s = plain(c.rgb * (.84 + .32 * vD.y) * mix(vec3(.91, 1., 1.), vec3(1.11, 1.03, .82), fract(vD.y * 7.7)), N, .7); s.ao = mix(.12, 1., n.b);
   // the flat picture stands in the middle of the crown, the shadow map cannot tell its leaves apart: which ones the others keep the sun from follows from how deep they sit

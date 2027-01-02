@@ -12,6 +12,9 @@ export type Profile = ReturnType<typeof profile>
 /** point of the round at angle th from the top (+ = right side): flat on top so that one can stand there */
 export function round(P: Profile, s: number, th: number, out: number[] = [0, 0]) { const c = Math.cos(th), n = Math.sin(th), e = c > 0 ? 2 / (2 + 1.3 * c) : 2 / 2.3; out[0] = P.a(s) * Math.sign(n) * Math.abs(n) ** e; out[1] = (c > 0 ? P.top(s) : P.bottom(s)) * Math.sign(c) * Math.abs(c) ** e; return out }
 
+/** height of the skin over the axis at x metres to the right of the middle of the back: the same round as above, asked the other way */
+export function over(P: Profile, s: number, x: number) { const q = Math.min(.995, Math.abs(x) / P.a(s)); let c = 1; for (let i = 0; i < 7; i++) { const n = q ** ((2 + 1.3 * c) / 2); c = Math.sqrt(Math.max(1e-4, 1 - n * n)) } return P.top(s) * c ** (2 / (2 + 1.3 * c)) }
+
 /* kinds (k.x): 0 skin of the tube, 1 scale, 2 ice spine, 3 fin, 4 wood, 5 iron, 6 horn, 7 belly plate */
 export class Mesh {
   p: number[] = []; n: number[] = []; uv: number[] = []; k: number[] = []; i: number[] = []
@@ -58,6 +61,7 @@ export function spike(m: Mesh, x: number, y: number, s: number, H: number, back:
   const tip = m.v(x + out * 1.3, y + H, s + back * 1.02, .25, H, kind, rand, 1, 1)
   for (let r = 0; r < rings - 1; r++) for (let j = 0; j < sides; j++) { const a = first + r * (sides + 1) + j, b = a + sides + 1; m.quad(a, a + 1, b + 1, b) }
   for (let j = 0; j < sides; j++) { const a = first + (rings - 1) * (sides + 1) + j; m.tri(a, a + 1, tip) }
+  return { first, rings, sides }
 }
 /** a shaft stuck into the flesh, with a rusty socket; broken or with its barbed end */
 function spear(m: Mesh, x: number, y: number, s: number, dx: number, dy: number, ds: number, len: number) {
@@ -65,6 +69,8 @@ function spear(m: Mesh, x: number, y: number, s: number, dx: number, dy: number,
   const stick = (from: number, to: number, r0: number, r1: number, kind: number, jag: number) => { const first = m.p.length / 3; for (let e = 0; e < 2; e++) for (let j = 0; j <= 7; j++) { const q = j / 7 * 6.283, r = e ? r1 : r0, l = (e ? to : from) + (e ? (j % 2) * jag : 0), c = o.clone().addScaledVector(d, l).addScaledVector(a, Math.cos(q) * r).addScaledVector(b, Math.sin(q) * r); m.v(c.x, c.y, -c.z, j / 7, l, kind, .5, 0, .9) } for (let j = 0; j < 7; j++) m.quad(first + j, first + j + 1, first + j + 9, first + j + 8); const mid = o.clone().addScaledVector(d, to), t = m.v(mid.x, mid.y, -mid.z, .5, to, kind, .5, 1, 1); for (let j = 0; j < 7; j++) m.tri(first + 8 + j, first + 9 + j, t) }
   stick(-.3, len, .045, .038, 4, .12); stick(-.05, .28, .075, .055, 5, 0)
 }
+/** a big spine of the two rows: s = metres behind the snout, key = its foot on the skin [x, y, s], hold = where a hand closes round it, on the ice of the side towards the middle of the back, h = height */
+export interface Spine { s: number; side: -1 | 1; key: number[]; hold: number[]; h: number }
 export interface Extras { horns: { x: number; y: number; s: number; h: number; back: number; out: number; wide: number }[] }
 /** chunks of the body, each in two stages of detail; [from, to] in s */
 export function body(h: Head, P: Profile, extras: Extras) {
@@ -72,12 +78,16 @@ export function body(h: Head, P: Profile, extras: Extras) {
   const start = h.cut - .35, chunks: { from: number; to: number; near: THREE.BufferGeometry; far: THREE.BufferGeometry }[] = [], C = 8, o = [0, 0]
   const rows: number[] = []; for (let s = start + .2; s < 66;) { rows.push(s); s += Math.max(.14, .31 * P.a(s) / 1.6) }
   const spines: [number, number, number, number, number][] = []; for (const side of [-1, 1]) for (let s = h.cut + (side > 0 ? .4 : 0); s < 66;) { const f = P.a(s) / 1.6, H = (.5 + .7 * rnd() ** 1.4) * Math.min(1, f * 1.15); spines.push([side, s, H, .42 + .2 * rnd(), rnd()]); s += (.62 + .55 * rnd()) * Math.max(.5, f) }
+  const held: Spine[] = []
   for (let from = start; from < LENGTH - .5; from += C) { const to = Math.min(LENGTH, from + C), near = new Mesh, far = new Mesh
     tube(near, P, from, to, .4, 44, .03); tube(far, P, from, to, 1.0, 20, 0)
     rows.forEach((s, r) => { if (s < from || s >= to) return; const f = Math.max(.25, P.a(s) / 1.6), R = (P.a(s) + P.top(s)) / 2, W = .40 * f, span = 2.02, n = Math.max(4, Math.round(span * 2 * R / (W * .9)))
       for (let j = 0; j < n; j++) { const th = -span + (j + (r % 2 ? .75 : .25) + (rnd() - .5) * .14) * (span * 2 / n); round(P, s, th, o); const walk = Math.abs(o[0]) < .72 && o[1] > 0, L = (.50 + .1 * rnd()) * f; scale(near, P, s, th, L, W * (.95 + .2 * rnd()), (walk ? .062 + .02 * rnd() : .095 + .04 * rnd()) * f, (walk ? .012 : .05) * f, 1, rnd()) } })
     for (let s = from + .3; s < Math.min(to, 63); s += Math.max(.3, .58 * P.a(s) / 1.6)) plate(near, P, s, .66 * Math.max(.45, P.a(s) / 1.6), 18)
-    for (const [side, s, H, len, r] of spines) { if (s < from || s >= to) continue; const x = side * Math.min(.9 + .08 * r, P.a(s) * .62), th = side * Math.asin(Math.min(1, Math.abs(x / P.a(s)) ** 1.55)); round(P, s, th, o); spike(near, o[0], o[1], s, H, H * .62, side * H * .22, len, .11 + .04 * r, 2); spike(far, o[0], o[1], s, H, H * .62, side * H * .22, len, .13, 2, 3, 5)
+    for (const [side, s, H, len, r] of spines) { if (s < from || s >= to) continue; const x = side * Math.min(.9 + .08 * r, P.a(s) * .62), th = side * Math.asin(Math.min(1, Math.abs(x / P.a(s)) ** 1.55)); round(P, s, th, o); const key = [o[0], o[1], s], g = spike(near, o[0], o[1], s, H, H * .62, side * H * .22, len, .11 + .04 * r, 2);
+      // the hand: the ring of the mesh at that height, the point of it that looks to the middle
+      { const up = Math.min(.40, .75 * H), t = Math.min((g.rings - 1.001) / g.rings, (up + .12) / (H + .12)) * g.rings, a = Math.floor(t), v = (ring: number, e: number) => { const q = g.first + ring * (g.sides + 1), j = side > 0 ? g.sides / 2 : 0, j0 = Math.floor(j), w = j - j0; return near.p[(q + j0) * 3 + e] * (1 - w) + near.p[(q + Math.min(g.sides, j0 + 1)) * 3 + e] * w }; held.push({ s, side: side as -1 | 1, key, hold: [0, 1, 2].map(e => v(a, e) * (1 - (t - a)) + v(a + 1, e) * (t - a)), h: H }) }
+      spike(far, o[0], o[1], s, H, H * .62, side * H * .22, len, .13, 2, 3, 5)
       // smaller ones beside them, down the flank
       if (r > .35) { const t2 = side * (1.05 + .3 * r); round(P, s + .3, t2, o); spike(near, o[0], o[1], s + .3, .22 + .2 * r, .3, side * .22, .24, .07, 2, 4, 5) } }
     for (const m of [near, far]) { // the fins of the tail, above and below
@@ -89,5 +99,5 @@ export function body(h: Head, P: Profile, extras: Extras) {
     chunks.push({ from, to, near: near.geometry(), far: far.geometry() }) }
   // what the head's picture does not have: the two horns a man can hold
   const top = new Mesh; for (const q of extras.horns) for (const side of [-1, 1]) spike(top, side * q.x, q.y, q.s, q.h, q.back, side * q.out, q.wide * 2.2, q.wide, 6, 10, 9)
-  return { chunks, top: top.geometry(), start }
+  return { chunks, top: top.geometry(), start, spines: held.sort((a, b) => a.s - b.s) }
 }

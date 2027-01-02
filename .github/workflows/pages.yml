@@ -1,4 +1,4 @@
-# Puts the playable games on GitHub Pages: /voyager-builds/strawfall/. Started by hand (Actions, Run workflow). Needs a public repository.
+# Puts the playable games on GitHub Pages: /voyager-builds/strawfall/ and /voyager-builds/only-one-cat/. Started by hand (Actions, Run workflow). Needs a public repository.
 name: Play online
 on: workflow_dispatch
 permissions:
@@ -29,6 +29,15 @@ jobs:
           mkdir -p ../site
           mv dist ../site/strawfall
           echo '<!doctype html><meta charset="utf-8"><title>Voyager builds</title><meta http-equiv="refresh" content="0;url=https://github.com/dazzbuilds/voyager-builds">' > ../site/index.html
+      - name: Build Only One Cat
+        working-directory: only-one-cat
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          npm ci
+          npm run data
+          npm run build
+          mv dist ../site/only-one-cat
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site

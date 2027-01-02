@@ -1,0 +1,5 @@
+// any part of the game, PLAYED by the robot that also tests it, with the game's own camera. PLACE = { seed, pre: 'js once before', until: 'js that gets true', most: seconds it may take, plus: seconds after that, each: 'js before every picture, t = seconds of the world', slow: [[from, to, speed]] }
+const Q=Object.assign({seed:11,pre:'',until:'true',most:60,plus:0,each:''},window.PLACE??{}), R=S('raid'), W=S('me').combat, X=S('spirit'), w=S('wyrm'), F=S('fight'), P=v.position, all='S,R,W,X,w,F,P,c,v,t'.split(','), f=(s)=>new Function(...all,s), run=(g,t=0)=>g(S,R,W,X,w,F,P,c,v,t);
+let seed=Q.seed; Math.random=()=>(seed=(seed*16807)%2147483647)/2147483647; W.mortal=false; if(Q.pre) run(f(Q.pre)); const U=f('return ('+Q.until+')'), E=Q.each?f(Q.each):null;
+window.TEASER={ async ready(){ let n=0; while(n<Q.most*60&&!run(U,n/60)){ await go(1/60); n++ } say('condition after',(n/60).toFixed(2),'s'); await go(Q.plus); say('begins',R.beat,[P.x.toFixed(1),P.z.toFixed(1)]) },
+ step(t){ if(E) run(E,t); const n=Math.floor(t*4); if(n!==this.n){ this.n=n; say('t',t.toFixed(2),R.beat,w?.state,w?.turning,W.does,W.act?.name??'-') } }, words:[] };

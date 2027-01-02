@@ -72,3 +72,11 @@ With the data archive at hand (Node 22 or newer):
 
 - `node scripts/keys_test.mjs <address> <out folder> ui,keys,parts,end`: real mouse and keyboard; every key does what the guide says, every part opens
 - `node scripts/played.mjs "<address>?auto=1" <out.json>`: a robot plays from the first click to the last card
+
+## Recording clips
+
+The game can be filmed picture by picture, in 4K, with its own sound:
+
+- `scripts/teaser.mjs`: records a scene at 60 pictures a second; real slow motion, because the game's own clock slows down. `&rays=1` adds light rays (`src/air/rays.ts`) that are too slow to play with.
+- `scripts/join4k.py`, `scripts/collage.py`, `scripts/slow_sound.py`: join scenes, before and after side by side, sound for the slow takes.
+- `scripts/bare.mjs <glb>`: a model on a turntable, from clay to colour.

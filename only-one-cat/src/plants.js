@@ -56,7 +56,7 @@ function flat(mesh) {
   return g
 }
 
-export default async function plants(ctx, spots, { base = '/' } = {}) {
+export default async function plants(ctx, spots, { base = import.meta.env?.BASE_URL ?? '/' } = {}) {
   const names = [...new Set(Object.entries(KINDS).filter(([k]) => spots[k]?.length).flatMap(([, d]) => d.v))]
   const [atlas, ...files] = await Promise.all([ctx.texture(base + 't/p_atlas.webp', { srgb: true }), ...names.map(n => ctx.load(`${base}m/p_${n}.glb`))])
   atlas.wrapS = atlas.wrapT = THREE.ClampToEdgeWrapping

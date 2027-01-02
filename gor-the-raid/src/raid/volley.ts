@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Ctx } from '../core/types'
 import { surface } from '../core/kit'
 import type { SnowApi } from '../snow'
+import { GLOWS } from '../air/rays'
 import type { SpiritApi } from '../spirit'
 import type { Orc } from '../orcs/body'
 import { skinAt, spots, type Spot, type Where } from '../fight/skin'
@@ -33,6 +34,7 @@ export function tongues(ctx: Ctx, f: THREE.InstancedBufferGeometry, uFlick: { va
 export class Volley {
   list: Arrow[] = []; /** 1 = the arrows' own time runs as ours */ rate = 1; want = 1; live = false; at = V(); /** the middle of those that still fly */ mid = V(); landed = 0; private g: THREE.InstancedBufferGeometry; private f: THREE.InstancedBufferGeometry; private iP: THREE.InstancedBufferAttribute; private iQ: THREE.InstancedBufferAttribute; private fP: THREE.InstancedBufferAttribute; private fD: THREE.InstancedBufferAttribute; private uFlick = { value: 0 }; private age = 0
   constructor(readonly ctx: Ctx, readonly snow: SnowApi | undefined, readonly X: SpiritApi | undefined, readonly most = 380) {
+    /* for recordings with rays */ GLOWS.add(add => { for (const a of this.list) if (a.heat > .1 && a.does && a.does !== 4) { const k = .55 * a.heat * (.85 + .15 * Math.sin(ctx.time * 21 + a.spin * 40)); add(a.p.x, a.p.y + .12, a.p.z, k, k * .40, k * .115, .10) } })
     const at = (g: THREE.InstancedBufferGeometry, n: string) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a }
     this.g = shape(); this.iP = at(this.g, 'iP'); this.iQ = at(this.g, 'iQ'); this.g.instanceCount = 0
     const f = this.f = new THREE.InstancedBufferGeometry; f.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); f.setIndex([0, 1, 2, 0, 2, 3]); f.boundingSphere = new THREE.Sphere(V(), 1e6); this.fP = at(f, 'iP'); this.fD = at(f, 'iD'); f.instanceCount = 0

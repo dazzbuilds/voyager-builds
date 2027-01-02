@@ -1,6 +1,13 @@
 import * as THREE from 'three'
 import type { Surfaced } from './types'
 import { shared, HEAD, SHADE } from './shared'
+/** only the recordings with rays (?rays=, air/rays.ts) carry this; the game's programs stay as short as they were */
+const RAYS = new URLSearchParams(globalThis.location?.search ?? '').has('rays') ? /* glsl */`  if (uShow > .5) {
+#ifdef BLEND
+    discard;
+#endif
+    vec3 n_ = normalize(s.normal); o = uShow < 1.5 ? vec4(s.color * mix(1., .5, s.wet * (1. - s.thin)), 1.) : uShow < 2.5 ? vec4(n_ * .5 + .5, mix(s.rough, min(s.rough, .17), s.wet)) : vec4(squeeze(facing(aroundAt(vP + n_ * .45), n_) * sqrt(s.ao) * under(vP)), 1.); return; }
+` : ''
 export interface Spec {
   name: string
   /** GLSL with your `in` and `out` and: void place(out vec3 P, out vec3 N){...}  P = place in the world. Set gone = true to leave the point out. */ vertex: string
@@ -46,7 +53,7 @@ void main(){ float a = 1.;
 #ifdef SNOWBACK
   if (vI.y == 0) snowOnBack(s, vO, N, distance(vP, uEye));
 #endif
-  if (uCount < 0.) { o = vec4(s.color * (.55 + .45 * s.ao), a > .5 ? 1. : 0.); return; } o = vec4(air(lit(s, vP) + s.glow, vP), min(a, 1.));
+${RAYS}  if (uCount < 0.) { o = vec4(s.color * (.55 + .45 * s.ao), a > .5 ? 1. : 0.); return; } o = vec4(air(lit(s, vP) + s.glow, vP), min(a, 1.));
 #ifdef BLEND
   o = seeThrough(o.rgb, s.alpha);
 #endif

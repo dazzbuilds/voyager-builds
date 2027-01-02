@@ -1,0 +1,7 @@
+// node scripts/dead_there.mjs <address of a running game> <out folder>: the serpent's scene in real time: are the dead and the wolf in the picture, and if not, what holds them back?
+import { chromium } from 'playwright-core'; import fs from 'node:fs'
+const [url, out] = process.argv.slice(2); fs.mkdirSync(out, { recursive: true }); const nap = ms => new Promise(r => setTimeout(r, ms))
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--use-angle=gl', '--ignore-gpu-blocklist', '--enable-gpu', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', e => console.log('PAGE', e.message.slice(0, 300)))
+await p.goto(url + '?beat=wolf&scene=serpent&auto=1&hud=off'); await p.waitForFunction('window.ready===true||window.broken', null, { timeout: 150000 }); await p.mouse.click(600, 250)
+for (let i = 0; i < 9; i++) { await nap(1500); const s = await p.evaluate(() => { const X = walk.systems.get('spirit').api, g = X.dead[0], w = X.wolf, q = g => g && ({ k: +g.k.toFixed(2), goal: g.goal, hid: g.hidden, aside: +g.aside.toFixed(2), off: g.orc.off, ghost: +g.orc.ghost.value.x.toFixed(2), m: g.orc.meshes.map(m => [m.name.split(' ').pop(), +m.visible, m.layers.mask, m.material.depthFunc, +m.material.transparent]) }); return { wyrm: walk.systems.get('wyrm').api.state, dead: q(g), wolf: q(w) } }); if (i % 3 === 1) console.log(JSON.stringify(s)); await p.screenshot({ path: `${out}/d${i}.jpg`, quality: 80 }) }
+await b.close()

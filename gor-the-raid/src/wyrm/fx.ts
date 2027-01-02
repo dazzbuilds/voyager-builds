@@ -37,14 +37,14 @@ void place(out vec3 P, out vec3 N){ float t = uTime - iA.w, q = t / iK.y, k = iK
     for (let i = 0; i < N; i++) pos.push(i, 0, 1); for (let i = 0; i < N; i++) pos.push(i, 1, 1); for (let i = 0; i < N; i++) pos.push(i, 2, 1); const top = pos.length / 3; pos.push(0, 0, 0); const bot = pos.length / 3; pos.push(0, 2, 0)
     for (let i = 0; i < N; i++) { const j = (i + 1) % N; idx.push(top, j, i, bot, 2 * N + i, 2 * N + j); for (const r of [0, 1]) idx.push(r * N + i, r * N + j, (r + 1) * N + i, (r + 1) * N + i, r * N + j, (r + 1) * N + j) }
     sg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sg.setIndex(idx) }
-  sg.boundingSphere = new THREE.Sphere(new THREE.Vector3, 1e6); const iP = buf(sg, 'iP', SLABS), iQ = buf(sg, 'iQ', SLABS), iS = buf(sg, 'iS', SLABS); sg.instanceCount = 0
-  const slab = surface({ name: 'wyrm ice slabs', side: THREE.DoubleSide, vertex: `in vec3 position; in vec4 iP, iQ, iS; out vec3 vO; out vec2 vL;
+  sg.boundingSphere = new THREE.Sphere(new THREE.Vector3, 1e6); const iP = buf(sg, 'iP', SLABS), iQ = buf(sg, 'iQ', SLABS), iS = buf(sg, 'iS', SLABS), /* where it was in the picture before */ iW = buf(sg, 'iW', SLABS), iR = buf(sg, 'iR', SLABS); sg.instanceCount = 0
+  const slab = surface({ name: 'wyrm ice slabs', side: THREE.DoubleSide, vertex: `in vec3 position; in vec4 iP, iQ, iS, iW, iR; out vec3 vO; out vec2 vL, vGo;
 #ifndef CAST
 uniform vec4 uChest;
 #endif
 vec3 rot(vec4 q, vec3 v){ return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 float d_(float a){ return fract(sin(a * 91.73 + iS.w * 37.11) * 4375.85); }
-void place(out vec3 P, out vec3 N){
+void place(out vec3 P, out vec3 N){ vGo = vec2(0.);
 #ifndef CAST
   vec3 see_ = uChest.xyz - uEye, by_ = iP.xyz - uEye; float far_ = max(length(see_), .01), on_ = dot(by_, see_) / far_; if (distance(iP.xyz, uEye) < 1.0 + iS.x * 1.1 && iP.y > uEye.y - .9 || uChest.w > 0. && on_ > 0. && on_ < far_ + .3 && length(by_ - see_ / far_ * on_) < .55 + iS.x * .6) { /* right before the eye it would be a black wall */ gone = true; P = iP.xyz; N = vec3(0., 1., 0.); return; }
 #endif
@@ -57,22 +57,27 @@ void place(out vec3 P, out vec3 N){
   q *= iS.xyz; vO = q + iS.w * 3.1; P = iP.xyz + rot(iQ, q); N = rot(iQ, vec3(0., ring < 1.5 ? 1. : -1., 0.));
 #ifdef CAST
   if (iS.x < 1.) gone = true; P -= uSun * .35; /* into the sun map a little behind: its coarse points would stripe the piece's own face */
+#else
+  /* its own way since the last picture: without it the smoothing lays the old picture of the piece over the new one, and it looks torn */ { vec4 a = VP * vec4(P, 1.), o = VP * vec4(iW.xyz + rot(iR, q), 1.); if (a.w > .05 && o.w > .05) vGo = (a.xy / a.w - o.xy / o.w) * .5 / uPx; }
 #endif
 }`,
-    fragment: `in vec3 vO; in vec2 vL; Surface look(vec3 P, vec3 N0){ vec3 N = normalize(cross(dFdx(P), dFdy(P))); if (dot(N, uEye - P) < 0.) N = -N; float a = sn3(vO * 1.3), b = sn3(vO * 7.), c = sn3(vO * 31.), d = sn3(vO * 90.); vec3 M = normalize(N + (vec3(b, c, d) - .5) * .5); Surface s;
+    fragment: `in vec3 vO; in vec2 vL, vGo; Surface look(vec3 P, vec3 N0){ vec3 N = normalize(cross(dFdx(P), dFdy(P))); if (dot(N, uEye - P) < 0.) N = -N; /* the cells of this noise are square: along the edges of a floe they look like the teeth of a comb as soon as the picture is fine enough to show them (4K). So every layer is turned another way, bent, and has a finer one in it */ const mat3 R_ = mat3(.36, .48, -.8, -.8, .6, 0., .48, .64, .6); vec3 o1 = R_ * vO, o2 = R_ * o1, w_ = vec3(sn3(o1 * 4.3), sn3(o2 * 4.9 + 9.), sn3(o1 * 5.3 + 17.)) - .5;
+  float a = sn3(vO * 1.3 + w_ * .35), b = .5 + .78 * (sn3(o1 * 7. + w_ * 2.2) + .62 * sn3(o2 * 15.) - .81), c = .5 + .80 * (sn3(o2 * 31. + w_ * 5.) + .6 * sn3(o1 * 67.) - .8), d = .5 + .8 * (sn3(o2 * 90.) + .6 * sn3(o1 * 190.) - .8); /* too fine for the distance: it would glitter */ d = mix(d, .5, smoothstep(3., 11., distance(P, uEye))); vec3 M = normalize(N + (vec3(b, c, d) - .5) * .5); Surface s;
   // the old top of the lake: snow where it lay
-  if (vL.x < .08 || vL.y < .5 && vL.x < .9) { float snow = smoothstep(.36, .52, a * .6 + b * .25 + c * .15); s = plain(mix(vec3(.045, .062, .075) * (.7 + .7 * b), FRESH * (.82 + .18 * d), snow), normalize(N + (vec3(b, c, d) - .5) * mix(.08, .4, snow)), mix(.09, .85, snow)); return s; }
+  if (vL.x < .08 || vL.y < .5 && vL.x < .9) { float snow = smoothstep(.36, .52, a * .6 + b * .25 + c * .15); s = plain(mix(vec3(.045, .062, .075) * (.7 + .7 * b), FRESH * (.82 + .18 * d), snow), normalize(N + (vec3(b, c, d) - .5) * mix(.08, .4, snow)), mix(.16, .85, snow)); return s; }
   // the break: a white torn band at the rim, clear dark ice with bubbles below
   float rim = smoothstep(1.25, .75, vL.x + (b - .5) * .9 + (c - .5) * .6), bub = smoothstep(.80, .90, sn3(vO * vec3(24., 40., 24.))) + .6 * smoothstep(.83, .93, sn3(vO * 63.)), crk = smoothstep(.035, .0, abs(sn3(vO * vec3(3., 9., 3.)) - .5));
   vec3 col = mix(vec3(.010, .024, .031), vec3(.060, .095, .108), smoothstep(.3, .8, a * .6 + b * .4)); col = mix(col, vec3(.40, .47, .49), clamp(bub + crk * .35, 0., 1.)); col = mix(col, vec3(.55, .61, .63) * (.7 + .5 * d), rim * (.55 + .45 * c));
-  s = plain(col, normalize(mix(N, M, .3 + .7 * rim)), mix(.07, .55, rim)); s.wet = .5; s.thin = .5 * (1. - rim); s.through = vec3(.6, .95, 1.); s.glow = vec3(.55, .85, .92) * around(P, normalize(P - uEye)) * .13 * (1. - rim) * (.5 + b) + col * around(P, vec3(0., 1., 0.)) * .25; return s; }` })
+  s = plain(col, normalize(mix(N, M, .3 + .7 * rim)), mix(.17, .55, rim)); /* not below .12: then light/ mirrors single treetops in it, and a flat break enlarges them into a comb */ s.wet = .15; s.thin = .5 * (1. - rim); s.through = vec3(.6, .95, 1.); s.glow = vec3(.55, .85, .92) * around(P, normalize(P - uEye)) * .13 * (1. - rim) * (.5 + b) + col * around(P, vec3(0., 1., 0.)) * .25; return s; }` })
+  slab.main.fragmentShader = slab.main.fragmentShader.replace(/\}\s*$/, '\n#ifndef DEPTH\n if (uCount == 0. && uMir < .5) o.a = goes(vGo);\n#endif\n}')
   ctx.frame.add(owner, sg, slab, ['main', 'cast'], 3)
+  let seenAt = -1, still = false; /** once a picture, before anything is moved */ const before = (dt = 1) => { if (seenAt === ctx.time && dt > 0) return; seenAt = ctx.time; const n = sg.instanceCount * 4, a = iW.array as Float32Array, b = iR.array as Float32Array; if (still || !n) return; a.set((iP.array as Float32Array).subarray(0, n)); b.set((iQ.array as Float32Array).subarray(0, n)); iW.needsUpdate = iR.needsUpdate = true; still = true }
   interface Slab { p: THREE.Vector3; v: THREE.Vector3; q: THREE.Quaternion; w: THREE.Vector3; s: THREE.Vector3; rest: boolean; float: boolean; seed: number; t: number; off: boolean }
   const slabs: Slab[] = []; let next = 0, moving = 0; const QA = new THREE.Quaternion, AX = new THREE.Vector3, UP = new THREE.Vector3(0, 1, 0)
-  const put = (i: number) => { const b = slabs[i]; iP.array.set([b.p.x, b.p.y, b.p.z, 0], i * 4); iQ.array.set([b.q.x, b.q.y, b.q.z, b.q.w], i * 4); iS.array.set([b.s.x, b.s.y, b.s.z, b.seed], i * 4) }
+  const put = (i: number) => { const b = slabs[i]; still = false; iP.array.set([b.p.x, b.p.y, b.p.z, 0], i * 4); iQ.array.set([b.q.x, b.q.y, b.q.z, b.q.w], i * 4); iS.array.set([b.s.x, b.s.y, b.s.z, b.seed], i * 4) }
   /** size = across in metres; v = where it is thrown */
-  const throwSlab = (x: number, y: number, z: number, v: THREE.Vector3, size: number, spin = 1) => { const i = next; next = (next + 1) % SLABS; const b = slabs[i] ??= { p: new THREE.Vector3, v: new THREE.Vector3, q: new THREE.Quaternion, w: new THREE.Vector3, s: new THREE.Vector3, rest: false, float: false, seed: 0, t: 0, off: false }
-    b.p.set(x, y, z); b.v.copy(v); b.q.setFromAxisAngle(AX.set(rnd() - .5, rnd() - .5, rnd() - .5).normalize(), rnd() * .7); b.w.set(rnd() - .5, rnd() - .5, rnd() - .5).multiplyScalar(spin * 7 / Math.max(.6, size)); b.s.set(size, (size > .6 ? Math.min(.5, .24 + size * .11) : size * .55) * (.8 + .35 * rnd()), size * (.6 + .5 * rnd())); b.rest = b.float = b.off = false; b.seed = rnd() * 20; b.t = 0; sg.instanceCount = Math.max(sg.instanceCount, i + 1); put(i); iP.needsUpdate = iQ.needsUpdate = iS.needsUpdate = true }
+  const throwSlab = (x: number, y: number, z: number, v: THREE.Vector3, size: number, spin = 1) => { before(); const i = next; next = (next + 1) % SLABS; const b = slabs[i] ??= { p: new THREE.Vector3, v: new THREE.Vector3, q: new THREE.Quaternion, w: new THREE.Vector3, s: new THREE.Vector3, rest: false, float: false, seed: 0, t: 0, off: false }
+    b.p.set(x, y, z); b.v.copy(v); b.q.setFromAxisAngle(AX.set(rnd() - .5, rnd() - .5, rnd() - .5).normalize(), rnd() * .7); b.w.set(rnd() - .5, rnd() - .5, rnd() - .5).multiplyScalar(spin * 7 / Math.max(.6, size)); b.s.set(size, (size > .6 ? Math.min(.5, .24 + size * .11) : size * .55) * (.8 + .35 * rnd()), size * (.6 + .5 * rnd())); b.rest = b.float = b.off = false; b.seed = rnd() * 20; b.t = 0; sg.instanceCount = Math.max(sg.instanceCount, i + 1); put(i); iW.array.set([x, y, z, 0], i * 4); iR.array.set([b.q.x, b.q.y, b.q.z, b.q.w], i * 4); iW.needsUpdate = iR.needsUpdate = true; iP.needsUpdate = iQ.needsUpdate = iS.needsUpdate = true }
 
   // ---------------------------------------------------------------- black water: channel, holes
   const cuts: Cut[] = [], holes: { x: number; z: number; r: number; t: number }[] = []
@@ -128,11 +133,11 @@ void place(out vec3 P, out vec3 N){
 
   /** slabs that lie flush over the place and are pushed up (k 0..1), before they fly */
   const bulge: { b: number; a: number; r: number }[] = [], lifted = (x: number, z: number, r: number) => { bulge.length = 0; for (let n = 0; n < 16; n++) { const a = (n % 8) / 8 * 6.283 + (n < 8 ? 0 : .39), q = n < 8 ? r * .35 : r * .8; throwSlab(x + Math.cos(a) * q, ground(x, z) - .2, z + Math.sin(a) * q, W.set(0, 0, 0), n < 8 ? 1.8 : 1.5, 0); const i = (next + SLABS - 1) % SLABS; slabs[i].rest = true; bulge.push({ b: i, a, r: q }) } }
-  const heave = (k: number) => { for (let n = 0; n < bulge.length; n++) { const { b: i, a, r } = bulge[n], b = slabs[i]; if (!b) continue; b.p.y = ground(b.p.x, b.p.z) - .25 + k * k * (n < 8 ? .9 : .42); b.q.setFromAxisAngle(AX.set(-Math.sin(a), 0, Math.cos(a)), k * (n < 8 ? .45 : .2) + .03 * k * Math.sin(ctx.time * 40 + n)); put(i) } iP.needsUpdate = iQ.needsUpdate = true; void P }
+  const heave = (k: number) => { before(); for (let n = 0; n < bulge.length; n++) { const { b: i, a, r } = bulge[n], b = slabs[i]; if (!b) continue; b.p.y = ground(b.p.x, b.p.z) - .25 + k * k * (n < 8 ? .9 : .42); b.q.setFromAxisAngle(AX.set(-Math.sin(a), 0, Math.cos(a)), k * (n < 8 ? .45 : .2) + .03 * k * Math.sin(ctx.time * 40 + n)); put(i) } iP.needsUpdate = iQ.needsUpdate = true; void P }
   /** they go with the burst */ const loose = () => { for (const { b: i, a } of bulge) { const b = slabs[i]; if (!b) continue; b.rest = false; b.v.set(Math.cos(a) * (2 + rnd() * 4), 8 + rnd() * 5, Math.sin(a) * (2 + rnd() * 4)); b.w.set(rnd() - .5, rnd() - .5, rnd() - .5).multiplyScalar(5) } bulge.length = 0 }
   const P = new THREE.Vector3, W = new THREE.Vector3
   const update = (dt: number) => {
-    const h = Math.min(dt, .033); moving = 0
+    before(dt); const h = Math.min(dt, .033); moving = 0
     for (let i = 0; i < slabs.length; i++) { const b = slabs[i]; if (!b) continue; if (b.rest) { if (!b.float) continue; b.t += dt; b.p.y = ground(b.p.x, b.p.z) + .03 + .03 * Math.sin(ctx.time * 1.7 + b.seed); b.p.x += b.v.x * h; b.p.z += b.v.z * h; b.v.multiplyScalar(Math.exp(-h * .5)); put(i); moving++; continue }
       b.v.y -= 9.8 * h; b.p.addScaledVector(b.v, h); const sp = b.w.length(); if (sp > 1e-3) b.q.premultiply(QA.setFromAxisAngle(AX.copy(b.w).divideScalar(sp), sp * h)); b.t += dt
       const g = ground(b.p.x, b.p.z), up = AX.set(0, 1, 0).applyQuaternion(b.q), tilt = Math.sqrt(Math.max(0, 1 - up.y * up.y)), low = b.p.y - b.s.y / 2 - tilt * b.s.x * .42

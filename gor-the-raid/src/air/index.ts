@@ -6,6 +6,7 @@ import { mistMap, type Layer } from './mist'
 import { createVolume } from './volume'
 import { createSky } from './sky'
 import { AGX, LIN, OPEN, pair } from './parts'
+import { createRays, type Rays } from './rays'
 import type { FinishApi } from '../finish'
 import { LAST as EYE_LAST } from '../eye/glsl'
 import { EYE, GATHER, GLASS, NEAR, SQUARE, SQUARES, TURNING, WAY, WIDEN } from '../finish/glsl'
@@ -81,6 +82,7 @@ ${['', TURNING, GATHER + GLASS.replace('uniform highp sampler2D uFocus;', '') + 
   Object.assign(api, { balance: U.uBal, dev, soft: U.uSoft, bright: U.uBright, white: U.uWhite, lake: U.uLake })
   /** only for comparing (src/finish/see.mjs): the last step of the same picture once more, after switches of the finish were changed */
   Object.assign(api, { redo(cut = false) { if (!film) return; const t = A[k]; film.aim(t.width, t.height, cut, step, U.uR.value); if (film.level === 2) { squares!(K[0]); U.uFrom.value = K[0].texture; widen!(K[1]); U.uSquares.value = K[1].texture; if (film.uniforms.uLens.value.x > 0) close!(N) } U.uSquares.value = K[1].texture; finishing()(null) }, eye: () => { const b = new Uint16Array(4); ctx.renderer.readRenderTargetPixels(E[at ^ 1], 0, 0, 1, 1, b); return [...b].map(v => THREE.DataUtils.fromHalfFloat(v)) } })
+  /** only where ?rays= asks for it: recordings */ const rays = ctx.query.has('rays') ? createRays(ctx, U) : null; if (rays) Object.assign(api, { rays: rays.api satisfies Rays })
   return { api,
     update(dt) { step = dt; since += dt; U.uExpose.value = first + api.offset
       // the sun takes the mist away: about a third less after 15 minutes. It drifts the way the wind goes, .2 to .4 m/s, veils a little faster than the wide billows
@@ -90,7 +92,7 @@ ${['', TURNING, GATHER + GLASS.replace('uniform highp sampler2D uFocus;', '') + 
       if (light) { L.set(0, 0, 0); for (const [x, z] of [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6]]) L.addScaledVector(light.at(eye.x + x, eye.y + .5, eye.z + z, a), .2); L.multiply(S.uDay.value as THREE.Vector3); (S.uMistIn.value as THREE.Vector3).lerp(L, fresh < 2 ? 1 : 1 - Math.exp(-step * 1.5)) }
       turn = (turn + 1) % 64; box?.draw(turn)
       P.copy(c.projectionMatrix); now.multiplyMatrices(P, c.matrixWorldInverse); n = (n + 1) % dev.phases; const x = steady ? halton(n + 1, 2) * dev.jitter : 0, y = steady ? halton(n + 1, 3) * dev.jitter : 0; U.uJit.value.set(x, y); c.projectionMatrix.elements[8] += x * 2 / F.width; c.projectionMatrix.elements[9] += y * 2 / F.height; U.uI.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse).invert() },
-    finish(t) { c.projectionMatrix.copy(P); size(t.width, t.height); c.getWorldDirection(dir); if (dir.dot(wasDir) < .8) fresh = 0; was.copy(eye); wasDir.copy(dir)
+    finish(t) { if (rays?.api.on) t = rays.draw(t); c.projectionMatrix.copy(P); size(t.width, t.height); c.getWorldDirection(dir); if (dir.dot(wasDir) < .8) fresh = 0; was.copy(eye); wasDir.copy(dir)
       U.uR.value.multiplyMatrices(old, U.uR.value.copy(now).invert()); old.copy(now); U.uC.value = t.color; U.uD.value = t.depth; U.uTurn.value = turn; U.uTrail.value = dev.trail; U.uKeep.value = !steady ? 0 : Math.min(dev.keep, fresh / (fresh + 1)); U.uAdapt.value = fresh < 6 ? -1 : step; film?.aim(t.width, t.height, fresh < 2, step, U.uR.value); fresh++
       half(H); U.uH.value = H.texture; U.uOld.value = A[k].textures[0]; U.uOldD.value = A[k].textures[1]; k ^= 1; (film?.ways ? calmWays! : calm)(A[k]); U.uNow.value = A[k].texture
       small(G[0]); for (let i = 1; i < 5; i++) { const f = G[i - 1]; U.uFrom.value = f.texture; U.uSize.value.set(1 / f.width, 1 / f.height); down(G[i]) } let f = G[4]; for (let i = 3; i >= 0; i--) { U.uFrom.value = f.texture; U.uSize.value.set(1 / f.width, 1 / f.height); U.uUnder.value = G[i].texture; up(V[i]); f = V[i] } U.uGlow.value = f.texture
